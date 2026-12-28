@@ -81,7 +81,8 @@ decision:
 # -----------------------------------------------------------------------------
 #  Checks of the LP result (training file only; docs/SMALL_COHORTS.md shows why they matter)
 # -----------------------------------------------------------------------------
-#  They use the optional columns csf_* and blood_date / lp_date. Nothing here ever reaches the model.
+#  They use the optional columns csf_* and blood_date / lp_date (or only days_blood_to_lp). Nothing here ever
+#  reaches the model.
 #  Fix these values BEFORE looking at the results.
 lp_check:
   # Which CSF markers must ALL be abnormal for a positive LP, according to the definition of the study:
@@ -451,6 +452,16 @@ features:
     unit: dd/mm/yyyy
     example: 02/04/2026
     aliases: [date_lp, csf_date, date_csf, data_puncao_lombar, data_lcr, data_puncao]
+
+  - name: days_blood_to_lp
+    use_as_feature: false
+    training_only: true
+    description: Days from blood test to lumbar puncture, if the dates cannot be shared (negative = LP first)
+    unit: days
+    min: -7300
+    max: 7300
+    example: 19
+    aliases: [days_between, days_to_lp, interval_days, days_ptau217_lp, dias, dias_entre, intervalo_dias, dias_ate_pl, dias_sangue_pl]
 
   - name: csf_ab42
     use_as_feature: false

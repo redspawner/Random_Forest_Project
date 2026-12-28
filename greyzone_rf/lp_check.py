@@ -62,10 +62,26 @@ def csf_result(table: pd.DataFrame, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
 
 
 def days_between(table: pd.DataFrame) -> np.ndarray:
-    """LP date minus blood date, in days (NaN when a date is missing)."""
+    """LP date minus blood date, in days; without both dates, the days_blood_to_lp column (NaN = unknown)."""
+    dates, given = _days_from_dates(table), _days_given(table)
+    return np.where(np.isnan(dates), given, dates)
+
+
+def days_disagree(table: pd.DataFrame) -> np.ndarray:
+    """Rows where days_blood_to_lp is not what the two dates say (the dates are used). The sign is ignored."""
+    return np.abs(np.abs(_days_from_dates(table)) - np.abs(_days_given(table))) > 1       # NaN -> False
+
+
+def _days_from_dates(table: pd.DataFrame) -> np.ndarray:
     if "blood_date" not in table or "lp_date" not in table:
         return np.full(len(table), np.nan)
     return table["lp_date"].to_numpy(float) - table["blood_date"].to_numpy(float)
+
+
+def _days_given(table: pd.DataFrame) -> np.ndarray:
+    if "days_blood_to_lp" not in table:
+        return np.full(len(table), np.nan)
+    return table["days_blood_to_lp"].to_numpy(float)
 
 
 def lp_quality(prepared: PreparedData, cfg: dict) -> pd.DataFrame:

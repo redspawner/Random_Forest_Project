@@ -201,7 +201,10 @@ checks the LP result itself:
 - Each check can also leave those patients out. Decide it before seeing the results; the trade-off is in
   [`docs/SMALL_COHORTS.md`](docs/SMALL_COHORTS.md).
 - For repeat visits, the blood test closest to the LP is used.
+- What will be analysed is written down beforehand in [`docs/ANALYSIS_PLAN.md`](docs/ANALYSIS_PLAN.md) (draft).
 - With `blood_date`, the report adds a **test on the most recent 25 % of the patients**.
+- If the dates cannot be shared, `days_blood_to_lp` is enough for the interval check and the choice of visit (not for
+  the test on recent patients). All these columns are optional; a file with only Positive / Negative works.
 - CSF values and dates are **never model variables**; the configuration refuses it.
 
 **All-LP training (optional, off by default).** With a small cohort, the file may contain every patient with a lumbar
@@ -319,6 +322,7 @@ Every column except `ptau217` may be left blank.
 | `clinical_stage` | SCD / MCI / Dementia | **model** | Portuguese also accepted (DCS, DCL, Demência) |
 | `atypical_features` | yes/no | **red flag** | rapid progression, motor-neuron disease, prion suspicion, prominent parkinsonism, frontotemporal syndrome or possible NPH. If yes, the model is not applied (INCONCLUSIVE → LP/PET) |
 | `blood_date`, `lp_date` | dd/mm/yyyy | no | optional, **training file only**: interval check, best visit, test on recent patients |
+| `days_blood_to_lp` | days | no | optional, **training file only**: replaces the two dates when they cannot be shared |
 | `csf_ab42`, `csf_ab40`, `csf_ab42_ab40_ratio`, `csf_ptau181`, `csf_ttau` | pg/mL (ratio) | no | optional, **training file only**: check of the LP result |
 | `lp_result` | Positive / Negative | label | **training file only** (leave blank or delete for new patients) |
 

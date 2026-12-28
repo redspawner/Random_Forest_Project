@@ -204,7 +204,8 @@ def lp_check_settings(cfg: dict) -> None:
     cutoffs = section["cutoffs"]
     amyloid, tau = "csf_ab42_ab40_ratio", "csf_ptau181"
     with st.expander(tr("LP result and date checks (optional)"), expanded=False):
-        st.caption(tr("Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date. "
+        st.caption(tr("Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date "
+                      "(or only days_blood_to_lp). "
                       "They check the LP result and never reach the model. Decide these values before looking at the "
                       "results."))
         definitions = {tr("Amyloid only (A+)"): [amyloid], tr("Amyloid and tau (A+T+)"): [amyloid, tau]}

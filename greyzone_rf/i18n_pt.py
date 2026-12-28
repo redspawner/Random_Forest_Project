@@ -9,6 +9,7 @@ tests/test_i18n.py checks that every text used in the code has a translation her
 COLUMN_NAMES = {
     'blood_date': 'data_colheita',
     'lp_date': 'data_PL',
+    'days_blood_to_lp': 'dias_colheita_PL',
     'csf_ab42': 'ab42_LCR',
     'csf_ab40': 'ab40_LCR',
     'csf_ab42_ab40_ratio': 'rácio_ab42_ab40_LCR',
@@ -45,6 +46,7 @@ COLUMN_NAMES = {
 COLUMN_DESCRIPTIONS = {
     'blood_date': 'Data da colheita de sangue (p-tau217 plasmática)',
     'lp_date': 'Data da punção lombar',
+    'days_blood_to_lp': 'Dias entre a colheita de sangue e a punção lombar, se não for possível partilhar as datas (negativo = PL primeiro)',
     'csf_ab42': 'Beta-amiloide 42 no LCR',
     'csf_ab40': 'Beta-amiloide 40 no LCR',
     'csf_ab42_ab40_ratio': 'Rácio Abeta42/Abeta40 no LCR (em branco -> calculado a partir de ab42_LCR e ab40_LCR)',
@@ -79,6 +81,7 @@ COLUMN_DESCRIPTIONS = {
 }
 
 UNITS = {
+    "days": "dias",
     "dd/mm/yyyy": "dd/mm/aaaa",
     "years": "anos",
     "alleles": "alelos",
@@ -911,8 +914,8 @@ PT = {
         'Foram mantidos (config.yaml: lp_check.{check} = flag).',
     'To check':
         'A verificar',
-    'Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date. They check the LP result and never reach the model. Decide these values before looking at the results.':
-        'Usado apenas se o ficheiro tiver os valores do LCR (colunas ..._LCR) ou as datas data_colheita e data_PL. Verificam o resultado da PL e nunca chegam ao modelo. Decida estes valores antes de ver os resultados.',
+    'Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date (or only days_blood_to_lp). They check the LP result and never reach the model. Decide these values before looking at the results.':
+        'Usado apenas se o ficheiro tiver os valores do LCR (colunas ..._LCR) ou as datas data_colheita e data_PL (ou apenas dias_colheita_PL). Verificam o resultado da PL e nunca chegam ao modelo. Decida estes valores antes de ver os resultados.',
     'blood test and LP too far apart':
         'colheita e PL demasiado afastadas',
     'borderline':
@@ -945,6 +948,8 @@ PT = {
         '{n} linha(s) repetida(s) do mesmo id_doente foram excluídas: só é usada uma linha de cada doente (a colheita mais próxima da punção lombar se houver datas; caso contrário, a primeira).',
     '{n} row(s) have CSF values but no LP result: they are not used until the result is written in the file.':
         '{n} linha(s) têm valores do LCR mas não têm resultado da PL: não são usadas enquanto o resultado não estiver no ficheiro.',
+    '{n} row(s): the number of days between blood test and LP does not match the two dates (the dates are used).':
+        '{n} linha(s): o número de dias entre a colheita e a PL não corresponde às duas datas (são usadas as datas).',
     '{n} row(s): {what} ({action}).':
         '{n} linha(s): {what} ({action}).',
 }

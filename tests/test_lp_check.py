@@ -186,3 +186,27 @@ def test_template_example_row_is_valid(cfg):
     assert "blood_date (dd/mm/yyyy)" in headers and "csf_ptau181 (pg/mL)" in headers
     p = prepare_table(pd.read_excel(io.BytesIO(content), sheet_name="Patients", dtype=object), cfg)
     assert not p.row_issues[0] and p.table["lp_date"][0] - p.table["blood_date"][0] == 19
+
+
+def test_days_column_replaces_the_dates(cfg):
+    data = prepare_table(pd.DataFrame([
+        {"patient_id": "a", "ptau217": 0.25, "lp_result": "Positive", "days_blood_to_lp": 200},
+        {"patient_id": "a", "ptau217": 0.26, "lp_result": "Positive", "days_blood_to_lp": -10},     # closest visit
+        {"patient_id": "b", "ptau217": 0.25, "lp_result": "Negative", "days_blood_to_lp": None},
+        {"patient_id": "c", "ptau217": 0.25, "lp_result": "Negative", "days_blood_to_lp": 5,        # the dates win
+         "blood_date": "01/01/2024", "lp_date": "31/12/2024"}]), cfg)
+    q = lp_quality(data, cfg)
+    assert q["days"].fillna(-1).tolist() == [200, -10, -1, 365]
+    assert q["interval"].tolist() == [True, False, False, True]
+    assert _select_training_rows(data, cfg)[0].tolist() == [1, 2, 3]
+    assert any("does not match the two dates" in p for p in check_data(data, cfg)["problems"])
+    portuguese = prepare_table(pd.DataFrame([{"id": 1, "ptau217": 0.25, "dias_colheita_PL": 30}]), cfg)
+    assert lp_quality(portuguese, cfg)["days"][0] == 30
+
+
+def test_file_with_only_positive_negative_labels(cfg):
+    frame = cohort().drop(columns=["csf_ab42_ab40_ratio", "blood_date", "lp_date"])
+    data = prepare_table(frame, cfg, require_label=True)
+    result = check_data(data, cfg)
+    assert result["n_train"] >= 200 and len(result["lp_checks"]) == 0
+    assert not any("LP" in p or "date" in p for p in result["problems"])

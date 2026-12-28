@@ -15,7 +15,7 @@ import pandas as pd
 from .config import feature_specs, model_feature_names, normalize_name
 from .data import PreparedData, patient_key
 from .i18n import column_name, tr
-from .lp_check import active_cutoffs, lp_quality
+from .lp_check import active_cutoffs, days_disagree, lp_quality
 from .model import MIN_PER_CLASS, TrainingError, _select_training_rows, outside_rows, usable_features
 
 SUSPECT_FRACTION = 0.2         # this share of impossible values in a column suggests a wrong unit or coding
@@ -139,6 +139,10 @@ def _lp_table(prepared: PreparedData, cfg: dict, problems: list[str]) -> pd.Data
     if has_csf and not active_cutoffs(cfg):
         problems.append(tr("The file has CSF values, but they were not checked: enter the cut-offs of your laboratory "
                            "(app: 'LP result and date checks'; config.yaml: lp_check)."))
+    n = int(days_disagree(prepared.table).sum())
+    if n:
+        problems.append(tr("{n} row(s): the number of days between blood test and LP does not match the two dates "
+                           "(the dates are used).", n=n))
     quality = lp_quality(prepared, cfg)
     word = {1.0: tr("Positive"), 0.0: tr("Negative")}
     out = []
