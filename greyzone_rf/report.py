@@ -197,6 +197,9 @@ def markdown_report(bundle: dict) -> str:
           if c.get("red_flag") or c.get("repeated_patients") else []),
         tr("- **Training patients: {n}** ({pos} LP-positive, {neg} LP-negative; prevalence {prev:.1%}).",
            n=c["n_train"], pos=c["n_lp_positive"], neg=c["n_lp_negative"], prev=c["prevalence"]),
+        *([tr("- Learning only: {k} LP patients outside the grey zone ({pos} LP-positive). They helped to train the "
+              "model but are not in any number below.", k=c["outside_learning"], pos=c["outside_learning_positive"])]
+          if c.get("outside_learning") else []),
         tr("- Model: **{model}** ({params}).", model=label, params=params),
         tr("- Variables used ({k}): {names}.", k=len(r["features"]),
            names=", ".join(column_name(f) for f in r["features"])),

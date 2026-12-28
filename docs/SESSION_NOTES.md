@@ -45,7 +45,10 @@ later with a Coimbra cohort. Answer in English. The user's own guidelines overri
   files; `train.py --default` refuses non-synthetic data into `models/default*`.
 - **Tests:** `tests/test_hospital_file.py`. Stress tests of the safety rule: end of `docs/MODEL_COMPARISON.md`
   (valid for a similar patient mix, not when prevalence changes).
-- **Open (user decides):** training on all LP patients and not only the grey zone (small gain below ~300 patients).
+- **All-LP training (added, off by default):** patients outside the grey zone are used for learning only
+  (`train_only_on_grey_zone: false`, `train.py --all-lp`, checkbox in the app). Helps LR, Spline LR, GB and XGBoost with
+  about 100 grey-zone patients; harms Extra Trees. Before this, `false` wrongly put those patients in the 90 % proof.
+- **Label noise:** 5 % wrong LP results cut the LPs avoided from 67 % to 8 % in simulation (`docs/SMALL_COHORTS.md`).
 
 ## Update 2026-11-20 (third round): extra factors, SMOTE, training-set library
 - **Generator version 3** = v2 + TSH / thyroid disease, sleep apnoea, MRI MTA / Fazekas (about half missing),

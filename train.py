@@ -5,6 +5,7 @@
     python train.py my_cohort.xlsx --model logistic_regression --out models/lr_2026_11
     python train.py data/default_training/synthetic_training_dataset.xlsx --out models/my_model
     python train.py my_cohort.xlsx --out models/rf_2026_11 --no-nested
+    python train.py my_cohort.xlsx --all-lp        # also learn from LP patients outside the grey zone
 
 The model and its report are written to the output folder (default: models/rf_model):
     model.joblib, report.md, report.json, *.png figures, training_predictions.xlsx
@@ -41,9 +42,14 @@ def main() -> int:
     nested.add_argument("--nested", dest="nested", action="store_true", default=None,
                         help="force nested cross-validation (honest estimate, slower)")
     nested.add_argument("--no-nested", dest="nested", action="store_false", help="skip nested validation")
+    parser.add_argument("--all-lp", action="store_true",
+                        help="also learn from LP patients outside the grey zone (thresholds and validation still "
+                             "use grey-zone patients only)")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    if args.all_lp:
+        cfg["grey_zone"]["train_only_on_grey_zone"] = False
     from greyzone_rf.default_model import PrivacyError, default_dir, shipped_types, train_default
 
     kinds = shipped_types(cfg) if args.model == "all" else [args.model]

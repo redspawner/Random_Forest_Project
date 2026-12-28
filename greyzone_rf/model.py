@@ -48,6 +48,7 @@ from .stats import (INCONCLUSIVE, apply_thresholds, bootstrap_auc_ci, minimum_ca
 
 FORMAT_VERSION = 1
 MIN_PER_CLASS = 5
+NO_ALL_LP_GAIN = {"random_forest", "extra_trees", "svm"}     # simulations in docs/SMALL_COHORTS.md
 MIN_OBSERVED, MIN_OBSERVED_FRACTION = 10, 0.05      # a variable needs this many values to be used
 Progress = Callable[[float, str], None] | None
 
@@ -91,8 +92,8 @@ def decide(scores, X: pd.DataFrame, thresholds: dict, max_missing: float) -> np.
 
 
 def _with_augmentation(X_train: pd.DataFrame, y_train: np.ndarray, aug) -> tuple[pd.DataFrame, np.ndarray]:
-    """Add the augmentation patients (if any) to a TRAINING set. They are never used to test or to choose
-    thresholds, so the PPV/NPV proof stays based on real patients only."""
+    """Add the learning-only patients (synthetic augmentation, LP patients outside the grey zone) to a TRAINING
+    set. They are never used to test or to choose thresholds: the PPV/NPV proof stays on real grey-zone patients."""
     if aug is None:
         return X_train, y_train
     X_aug, y_aug = aug
@@ -209,13 +210,13 @@ def _select_training_rows(prepared: PreparedData, cfg: dict) -> tuple[np.ndarray
         "repeated_patients": 0,
     }
     messages = []
-    if cfg["grey_zone"]["train_only_on_grey_zone"]:
-        outside = keep & ~grey
-        exclusions["outside_grey_zone"] = int(outside.sum())
-        if outside.any():
-            messages.append(translate("{n} patient(s) with p-tau217 outside the grey zone were excluded from "
-                                      "training.", n=int(outside.sum())))
-        keep &= grey
+    # Always: scores, thresholds and validation concern grey-zone patients only (see also outside_rows)
+    outside = keep & ~grey
+    exclusions["outside_grey_zone"] = int(outside.sum())
+    if outside.any() and cfg["grey_zone"]["train_only_on_grey_zone"]:
+        messages.append(translate("{n} patient(s) with p-tau217 outside the grey zone were excluded from "
+                                  "training.", n=int(outside.sum())))
+    keep &= grey
     flags = [c for c in cfg["decision"].get("red_flags") or [] if c in prepared.table.columns]
     if flags:
         flagged = (prepared.table[flags] == 1).any(axis=1).to_numpy()
@@ -237,6 +238,31 @@ def _select_training_rows(prepared: PreparedData, cfg: dict) -> tuple[np.ndarray
     if exclusions["missing_ptau217"]:
         messages.append(translate("{n} row(s) without p-tau217 were excluded.", n=exclusions["missing_ptau217"]))
     return np.flatnonzero(keep), exclusions, messages
+
+
+def outside_rows(prepared: PreparedData, cfg: dict, rows: np.ndarray) -> np.ndarray:
+    """LP patients OUTSIDE the grey zone used for learning only (grey_zone.train_only_on_grey_zone: false).
+
+    They enlarge the training part of every fit, never a test fold, a threshold or the nested estimate: they are
+    easier to classify and would inflate the PPV/NPV proof. A patient who also has a grey-zone row in ``rows`` is
+    left out, otherwise the model could learn the LP result of a patient it is tested on.
+    """
+    if cfg["grey_zone"]["train_only_on_grey_zone"]:
+        return np.arange(0)
+    labels = prepared.labels.to_numpy(float)
+    ptau = prepared.table["ptau217"].to_numpy(float)
+    keep = ~np.isnan(labels) & ~np.isnan(ptau) & ~in_grey_zone(ptau, cfg)
+    for flag in cfg["decision"].get("red_flags") or []:
+        if flag in prepared.table.columns:
+            keep &= (prepared.table[flag] != 1).to_numpy()
+    seen = {patient_key(prepared.ids[i]) for i in rows}
+    out = []
+    for i in np.flatnonzero(keep):
+        key = patient_key(prepared.ids[i])
+        if key not in seen:
+            seen.add(key)
+            out.append(i)
+    return np.array(out, dtype=int)
 
 
 def usable_features(table: pd.DataFrame, candidates: list[str]) -> list[str]:
@@ -333,6 +359,20 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
         messages.append(translate("Training augmented with {k} literature-based synthetic patients ({file}); "
                                   "thresholds and validation use the {n} real patients only.",
                                   k=len(aug[1]), file=_augmentation_name(cfg, augmentation), n=len(y)))
+    outside = outside_rows(prepared, cfg, rows)
+    if len(outside):
+        X_out = prepared.table.iloc[outside][features].reset_index(drop=True)
+        y_out = prepared.labels.to_numpy(float)[outside].astype(int)
+        exclusions.update(outside_grey_zone=exclusions["outside_grey_zone"] - len(outside),
+                          outside_learning=len(outside), outside_learning_positive=int(y_out.sum()))
+        aug = (X_out, y_out) if aug is None else (pd.concat([aug[0], X_out], ignore_index=True), np.r_[aug[1], y_out])
+        messages.append(translate("{k} LP patients outside the grey zone were used for learning only; thresholds and "
+                                  "validation use the {n} grey-zone patients only.", k=len(outside), n=len(y)))
+        if kind in NO_ALL_LP_GAIN:
+            messages.append(translate("In simulations, learning from patients outside the grey zone did not improve "
+                                      "{model} and can make it worse (Extra Trees clearly). Prefer it for Logistic "
+                                      "Regression, Spline Logistic Regression or Gradient Boosting.",
+                                      model=model_label(kind)))
     proc = fit_procedure(X, y, cfg, int(val["cv_repeats"]), seed, aug=aug,
                          importance=bool(val.get("permutation_importance", True)), counter=counter)
     oof_scores = proc["oof"]["scores"]

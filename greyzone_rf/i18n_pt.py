@@ -824,4 +824,16 @@ PT = {
         'Estas colunas parecem conter dados pessoais: {names}. Apague-as e use um código do estudo como id_doente: os identificadores ficam guardados no modelo treinado.',
     '{n} row(s) have no patient identifier: repeated visits of the same patient cannot be detected there.':
         '{n} linha(s) não têm identificador do doente: aí não é possível detetar visitas repetidas do mesmo doente.',
+    '{k} LP patients outside the grey zone were used for learning only; thresholds and validation use the {n} grey-zone patients only.':
+        '{k} doentes com PL fora da zona cinzenta foram usados apenas para aprendizagem; os limiares e a validação usam só os {n} doentes da zona cinzenta.',
+    '- Learning only: {k} LP patients outside the grey zone ({pos} LP-positive). They helped to train the model but are not in any number below.':
+        '- Apenas para aprendizagem: {k} doentes com PL fora da zona cinzenta ({pos} com PL positiva). Ajudaram a treinar o modelo, mas não entram em nenhum dos números abaixo.',
+    'Used for learning only (outside the grey zone)':
+        'Usados apenas para aprendizagem (fora da zona cinzenta)',
+    'Also learn from LP patients outside the grey zone (for small cohorts)':
+        'Aprender também com doentes com PL fora da zona cinzenta (para coortes pequenas)',
+    'The file may contain every patient with a lumbar puncture. Those outside the grey zone only help the model learn: the thresholds and the validation still use grey-zone patients only. Decide before looking at the results.':
+        'O ficheiro pode conter todos os doentes com punção lombar. Os que estão fora da zona cinzenta só ajudam o modelo a aprender: os limiares e a validação continuam a usar apenas doentes da zona cinzenta. Decida antes de ver os resultados.',
+    'In simulations, learning from patients outside the grey zone did not improve {model} and can make it worse (Extra Trees clearly). Prefer it for Logistic Regression, Spline Logistic Regression or Gradient Boosting.':
+        'Nas simulações, aprender com doentes fora da zona cinzenta não melhorou o modelo {model} e pode piorá-lo (no Extra Trees, claramente). Use-o de preferência com Logistic Regression, Spline Logistic Regression ou Gradient Boosting.',
 }

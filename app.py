@@ -353,6 +353,12 @@ with tab_train:
     cfg_now = load_config()
     train_upload = st.file_uploader(tr("Drag and drop the training file here"), type=["xlsx", "xlsm", "csv"],
                                     key="train_upload")
+    all_lp = st.checkbox(tr("Also learn from LP patients outside the grey zone (for small cohorts)"),
+                         value=not cfg_now["grey_zone"]["train_only_on_grey_zone"],
+                         help=tr("The file may contain every patient with a lumbar puncture. Those outside the grey zone "
+                                 "only help the model learn: the thresholds and the validation still use grey-zone "
+                                 "patients only. Decide before looking at the results."))
+    cfg_now["grey_zone"]["train_only_on_grey_zone"] = not all_lp
     if train_upload is not None:
         show_data_check(train_upload, cfg_now)
     col_a, col_b = st.columns([2, 1])

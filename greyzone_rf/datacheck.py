@@ -15,7 +15,7 @@ import pandas as pd
 from .config import feature_specs, model_feature_names, normalize_name
 from .data import PreparedData, patient_key
 from .i18n import column_name, tr
-from .model import MIN_PER_CLASS, TrainingError, _select_training_rows, usable_features
+from .model import MIN_PER_CLASS, TrainingError, _select_training_rows, outside_rows, usable_features
 
 SUSPECT_FRACTION = 0.2         # this share of impossible values in a column suggests a wrong unit or coding
 
@@ -33,6 +33,7 @@ def check_data(prepared: PreparedData, cfg: dict) -> dict:
         rows, excluded, _ = _select_training_rows(prepared, cfg)
         labels = prepared.labels.to_numpy(float)[rows]
         n_pos, n_neg = int((labels == 1).sum()), int((labels == 0).sum())
+        n_outside = len(outside_rows(prepared, cfg, rows))
     except TrainingError:                                       # no LP column: only the columns can be checked
         rows, excluded, n_pos, n_neg = np.arange(0), None, 0, 0
 
@@ -49,12 +50,13 @@ def check_data(prepared: PreparedData, cfg: dict) -> dict:
             (tr("Rows in the file"), excluded["rows_in_file"]),
             (tr("Excluded: no usable LP result"), excluded["missing_lp_result"]),
             (tr("Excluded: no p-tau217 value"), excluded["missing_ptau217"]),
-            (tr("Excluded: outside the grey zone"), excluded["outside_grey_zone"]),
+            (tr("Excluded: outside the grey zone"), excluded["outside_grey_zone"] - n_outside),
             (tr("Excluded: red flag"), excluded["red_flag"]),
             (tr("Excluded: repeated row of the same patient"), excluded["repeated_patients"]),
             (tr("Patients used for training"), len(rows)),
             (tr("   of which LP-positive"), n_pos),
             (tr("   of which LP-negative"), n_neg),
+            *([(tr("Used for learning only (outside the grey zone)"), n_outside)] if n_outside else []),
         ], columns=[tr("Patients"), "n"])
 
     personal = [str(c) for c in prepared.raw.columns if normalize_name(c) in PERSONAL_DATA]

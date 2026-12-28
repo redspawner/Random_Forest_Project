@@ -44,7 +44,10 @@ grey_zone:
   #   lower <= p-tau217 <= upper -> GREY ZONE (the model is applied)
   ptau217_lower: 0.14
   ptau217_upper: 0.43
-  # Train only on grey-zone patients (recommended: the model is meant for them).
+  # true (default): learn only from grey-zone patients.
+  # false: ALSO learn from the LP patients outside the grey zone ("all-LP training"). They are used for learning
+  #   only: scores, the 90 % thresholds and the nested validation still use grey-zone patients only.
+  #   It can help small cohorts (see docs/SMALL_COHORTS.md). Decide before looking at the results.
   train_only_on_grey_zone: true
 
 decision:

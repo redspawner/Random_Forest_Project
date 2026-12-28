@@ -23,8 +23,11 @@ def main() -> int:
     parser.add_argument("file", help="patient file (.xlsx or .csv)")
     parser.add_argument("--config", default=None, help="alternative config.yaml")
     parser.add_argument("--excel", default=None, help="also write the report to this Excel file")
+    parser.add_argument("--all-lp", action="store_true", help="count the patients as for train.py --all-lp")
     args = parser.parse_args()
     cfg = load_config(args.config)
+    if args.all_lp:
+        cfg["grey_zone"]["train_only_on_grey_zone"] = False
     try:
         result = check_data(load_patient_file(args.file, cfg), cfg)
     except (DataError, OSError) as exc:

@@ -186,6 +186,11 @@ repeated patients, and columns that look like personal data. Nothing is trained 
 python check_data.py data/real/my_cohort.xlsx --excel outputs/data_check.xlsx
 ```
 
+**All-LP training (optional, off by default).** With a small cohort, the file may contain every patient with a lumbar
+puncture. Those outside the grey zone help the model learn, but never count for the thresholds or the validation. Use the
+checkbox in the Train tab or `python train.py cohort.xlsx --all-lp`. It helps Logistic Regression most and harms Extra
+Trees: see [`docs/SMALL_COHORTS.md`](docs/SMALL_COHORTS.md).
+
 You can also predict without the app (this writes both files next to the input):
 
 ```bash
