@@ -146,6 +146,9 @@ resampling:
 #  (CHECK DATA, NOT APPLICABLE, red flags, too much missing data). Only the algorithm differs.
 #  The settings below were chosen in docs/MODEL_COMPARISON.md (repeated-CV AUC on the default dataset,
 #  checked on 6,000 independent synthetic patients). The Random Forest is unchanged.
+#  Model selected when the app opens, and reference of the "Compare models" tab: the main model of
+#  docs/ANALYSIS_PLAN.md. (train.py uses --model; without it, random_forest.)
+preselected_model: logistic_regression
 #  Types offered in the app, in this order (remove a line to hide a model):
 model_types:
   - random_forest

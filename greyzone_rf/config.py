@@ -86,9 +86,9 @@ def validate_config(cfg: dict) -> None:
 
     from .estimators import MODEL_TYPES
 
-    for kind in cfg.get("model_types") or []:
+    for kind in [*(cfg.get("model_types") or []), *filter(None, [cfg.get("preselected_model")])]:
         if kind not in MODEL_TYPES:
-            raise ConfigError(f"config.yaml: model_types: unknown model '{kind}' (choose from {', '.join(MODEL_TYPES)})")
+            raise ConfigError(f"config.yaml: model_types / preselected_model: unknown model '{kind}' (choose from {', '.join(MODEL_TYPES)})")
     if cfg.get("model_type") and cfg["model_type"] not in MODEL_TYPES:
         raise ConfigError(f"config.yaml: unknown model_type '{cfg['model_type']}'")
 

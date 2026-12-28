@@ -43,7 +43,7 @@ anaemia, triglycerides, BMI, hypertension, previous stroke, sleep apnoea.
 ## 5. Main analysis
 
 - **Model:** Logistic Regression, with the settings now in `config.yaml`. The other seven, including Random Forest, are
-  secondary (section 7). In the app, choose it at the top right before training: Random Forest is preselected.
+  secondary (section 7). The app preselects Logistic Regression (top right).
 - **Missing values:** replaced by the median of the training patients, with an indicator that the value was missing.
   Patients missing more than half of the variables are INCONCLUSIVE.
 - **Decision rule:** POSITIVE only if PPV >= 90 %, and NEGATIVE only if NPV >= 90 %, each shown with 95 % confidence

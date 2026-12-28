@@ -124,10 +124,11 @@ def fmt_threshold(value) -> str:
 # Header with the model switch (top right)
 # ---------------------------------------------------------------------------
 TYPES = shipped_types(load_config())
+PRESELECTED = load_config().get("preselected_model") or DEFAULT_TYPE
 head_left, head_right = st.columns([3, 1], vertical_alignment="bottom")
 head_left.title(tr("Grey-zone AD triage"))
 if "model_type" not in st.session_state or st.session_state["model_type"] not in TYPES:
-    st.session_state["model_type"] = DEFAULT_TYPE if DEFAULT_TYPE in TYPES else TYPES[0]
+    st.session_state["model_type"] = PRESELECTED if PRESELECTED in TYPES else TYPES[0]
 MODEL_TYPE = head_right.selectbox(
     tr("ML model"), TYPES, key="model_type", format_func=model_label,
     help=tr("Algorithm that computes the score. Every model uses the same training procedure, the same "
@@ -536,7 +537,7 @@ with tab_compare:
         st.info(tr("Select at least one model."))
     else:
         reference = st.selectbox(tr("Reference model for the paired differences"), chosen,
-                                 index=next((i for i, n in enumerate(chosen) if folders[n][1] == DEFAULT_TYPE), 0))
+                                 index=next((i for i, n in enumerate(chosen) if folders[n][1] == PRESELECTED), 0))
         keys = tuple((n, str(folders[n][0]), (folders[n][0] / "model.joblib").stat().st_mtime) for n in chosen)
         try:
             comp = cached_comparison(keys, reference)

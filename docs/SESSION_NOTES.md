@@ -53,7 +53,8 @@ later with a Coimbra cohort. Answer in English. The user's own guidelines overri
   > 180 days; each can be excluded. CSF cut-offs are null until Coimbra gives them. Closest blood test for repeat
   visits; test on the most recent 25 % when dates exist.
 - **Analysis plan:** `docs/ANALYSIS_PLAN.md` (draft). Main model = Logistic Regression, decided by the user on
-  2026-12-28. The app still preselects Random Forest. Coimbra's answers are expected later in January.
+  2026-12-28. The app preselects it (`config.yaml ->
+  preselected_model`); `train.py` without `--model` still trains Random Forest. Coimbra's answers are expected later in January.
 - **Label noise:** 5 % wrong LP results cut the LPs avoided from 67 % to 8 % in simulation (`docs/SMALL_COHORTS.md`).
 
 ## Update 2026-11-20 (third round): extra factors, SMOTE, training-set library

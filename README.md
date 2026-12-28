@@ -9,7 +9,7 @@ safely**.
  plasma p-tau217  ─────────────────────────────────────────────────────────────
    < 0.14 pg/mL   → NEGATIVE           (model not applied)
    > 0.43 pg/mL   → POSITIVE           (model not applied)
-   0.14 – 0.43    → GREY ZONE ──► Stage 2: ML model (Random Forest by default) on blood + clinical variables
+   0.14 – 0.43    → GREY ZONE ──► Stage 2: ML model (Logistic Regression preselected) on blood + clinical variables
                                        │
                                        ├─ score ≥ T_pos → POSITIVE   (PPV ≥ 90 %, proven with 95 % confidence)
                                        ├─ score ≤ T_neg → NEGATIVE   (NPV ≥ 90 %, proven with 95 % confidence)
@@ -24,7 +24,7 @@ switched off** because the Coimbra cohort does not measure them; set `use_as_fea
 use them again.
 
 **Eight interchangeable models.** A switch at the top right of the app selects the model that computes the score:
-- Random Forest (default)
+- Random Forest (the original model)
 - Logistic Regression
 - Spline Logistic Regression (GAM-like)
 - Gradient Boosting
