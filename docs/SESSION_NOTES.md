@@ -52,6 +52,8 @@ later with a Coimbra cohort. Answer in English. The user's own guidelines overri
   Optional training-only columns csf_*, blood_date, lp_date, days_blood_to_lp (never model variables). Flags contradictory, borderline and
   > 180 days; each can be excluded. CSF cut-offs are null until Coimbra gives them. Closest blood test for repeat
   visits; test on the most recent 25 % when dates exist.
+- **Analysis plan:** `docs/ANALYSIS_PLAN.md` (draft). Main model = Logistic Regression, decided by the user on
+  2026-12-28. The app still preselects Random Forest. Coimbra's answers are expected later in January.
 - **Label noise:** 5 % wrong LP results cut the LPs avoided from 67 % to 8 % in simulation (`docs/SMALL_COHORTS.md`).
 
 ## Update 2026-11-20 (third round): extra factors, SMOTE, training-set library

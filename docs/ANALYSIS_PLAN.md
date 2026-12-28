@@ -42,7 +42,8 @@ anaemia, triglycerides, BMI, hypertension, previous stroke, sleep apnoea.
 
 ## 5. Main analysis
 
-- **Model:** Logistic Regression, with the settings now in `config.yaml`. The other seven are secondary (section 7).
+- **Model:** Logistic Regression, with the settings now in `config.yaml`. The other seven, including Random Forest, are
+  secondary (section 7). In the app, choose it at the top right before training: Random Forest is preselected.
 - **Missing values:** replaced by the median of the training patients, with an indicator that the value was missing.
   Patients missing more than half of the variables are INCONCLUSIVE.
 - **Decision rule:** POSITIVE only if PPV >= 90 %, and NEGATIVE only if NPV >= 90 %, each shown with 95 % confidence
@@ -124,7 +125,7 @@ With fewer than about 30 patients in either LP group, the analysis is called exp
 | How borderline results were recorded | **yes** | |
 | Period, and number of grey-zone patients with an LP | **yes** | |
 | Ethics approval / data agreement | **yes** | |
-| Logistic Regression as the main model | **yes** (author) | proposed |
+| Main model | **yes** | Logistic Regression (decided by the author on 28 December 2026, before any real data) |
 | Patients with LP outside the grey zone | optional | |
 | Dates of blood test and LP, or days between | optional | |
 | CSF values and cut-offs | optional | |
