@@ -14,6 +14,9 @@ from greyzone_rf.predict import (CHECK_DATA_TXT, DECISION_ORDER, NOT_APPLICABLE_
 from greyzone_rf.report import markdown_report, write_report
 from greyzone_rf.synthetic import demo_new_patients, grey_zone_cohort
 
+# red-flag patients (atypical_features = 1) are never training evidence
+N_ELIGIBLE = int((grey_zone_cohort(240, seed=5)["atypical_features"] != 1).sum())
+
 
 @pytest.fixture(scope="module")
 def fast_cfg():
@@ -31,10 +34,10 @@ def bundle(fast_cfg):
 
 def test_training_bundle(bundle):
     r = bundle["report"]
-    assert r["cohort"]["n_train"] == 240
+    assert r["cohort"]["n_train"] == N_ELIGIBLE
     assert 0.5 < r["auc_model"]["value"] <= 1.0
     assert "ptau217" in bundle["features"] and "creatinine" not in bundle["features"]
-    assert r["nested"]["metrics"]["n"] == 240
+    assert r["nested"]["metrics"]["n"] == N_ELIGIBLE
     for side in ("positive", "negative"):
         detail = r["threshold_details"][side]
         if detail is not None:

@@ -17,6 +17,7 @@ import streamlit as st
 
 from greyzone_rf.config import PROJECT_ROOT, load_config
 from greyzone_rf.data import DataError, load_patient_file
+from greyzone_rf.datacheck import check_data, data_check_excel
 from greyzone_rf import explain
 from greyzone_rf.compare import (dca_text, calibration_figure, classify_with_all, comparison_table, dca_figure,
                                  paired_differences, roc_figure, same_patients, triage_figure)
@@ -197,6 +198,28 @@ def read_upload(upload, cfg: dict):
     return None
 
 
+def show_data_check(upload, cfg: dict) -> None:
+    """What was understood in the training file and who would be used, before anything is trained."""
+    prepared = read_upload(upload, cfg)
+    if prepared is None:
+        return
+    result = check_data(prepared, cfg)
+    with st.expander(tr("Data check: {n} of {total} rows can be used for training, {k} problem(s) found",
+                        n=result["n_train"], total=prepared.n, k=len(result["problems"])), expanded=True):
+        for text in result["problems"]:
+            st.warning(text)
+        st.dataframe(result["patients"], hide_index=True)
+        st.dataframe(result["columns"], hide_index=True)
+        if len(result["repeated"]):
+            st.write(tr("Repeated patients"))
+            st.dataframe(result["repeated"], hide_index=True)
+        for text in result["notes"]:
+            st.write("- " + text)
+        st.download_button(tr("Download the data check (Excel)"), data=data_check_excel(result),
+                           file_name=f"{Path(upload.name).stem}{tr('_data_check')}.xlsx", mime=XLSX_MIME,
+                           help=tr("It can contain patient identifiers: keep it on this computer."))
+
+
 def show_predictions(upload, bundle: dict) -> None:
     prepared = read_upload(upload, bundle["config"])
     if prepared is None:
@@ -330,6 +353,8 @@ with tab_train:
     cfg_now = load_config()
     train_upload = st.file_uploader(tr("Drag and drop the training file here"), type=["xlsx", "xlsm", "csv"],
                                     key="train_upload")
+    if train_upload is not None:
+        show_data_check(train_upload, cfg_now)
     col_a, col_b = st.columns([2, 1])
     nested = col_a.checkbox(tr("Honest validation with nested cross-validation (recommended, ~1 minute)"),
                             value=bool(cfg_now["validation"]["nested_cv"]))

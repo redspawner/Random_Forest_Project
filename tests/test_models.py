@@ -18,6 +18,9 @@ from greyzone_rf.synthetic import demo_new_patients, grey_zone_cohort
 
 KINDS = list(MODEL_TYPES)
 
+# red-flag patients (atypical_features = 1) are never training evidence
+N_ELIGIBLE = int((grey_zone_cohort(240, seed=5)["atypical_features"] != 1).sum())
+
 
 @pytest.fixture(scope="module")
 def fast_cfg():
@@ -44,8 +47,8 @@ def test_same_procedure_and_safety_rule(bundles, kind):
         detail = b["report"]["threshold_details"][side]
         if detail is not None:                               # every call side must meet the proven target
             assert detail["lower_bound"] >= b["config"]["decision"][target]
-    assert b["report"]["nested"]["metrics"]["n"] == 240
-    assert len(b["nested_decisions"]) == 240
+    assert b["report"]["nested"]["metrics"]["n"] == N_ELIGIBLE
+    assert len(b["nested_decisions"]) == N_ELIGIBLE
 
 
 @pytest.mark.parametrize("kind", KINDS)

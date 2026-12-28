@@ -1,5 +1,5 @@
 {
-  "created": "2026-11-20T11:56:18",
+  "created": "2026-12-28T13:28:05",
   "model_type": "gradient_boosting",
   "model_label": "Gradient Boosting",
   "source_file": "synthetic_training_dataset.xlsx",
@@ -8,10 +8,12 @@
     "missing_lp_result": 0,
     "missing_ptau217": 0,
     "outside_grey_zone": 0,
-    "n_train": 600,
-    "n_lp_positive": 188,
-    "n_lp_negative": 412,
-    "prevalence": 0.31333333333333335
+    "red_flag": 22,
+    "repeated_patients": 0,
+    "n_train": 578,
+    "n_lp_positive": 184,
+    "n_lp_negative": 394,
+    "prevalence": 0.31833910034602075
   },
   "features": [
     "egfr",
@@ -29,25 +31,25 @@
     "folds": 5,
     "repeats": 5,
     "repeat_aucs": [
-      0.7959809440198305,
-      0.783786924189217,
-      0.7756403635612477,
-      0.7898871617434415,
-      0.7945801487296013
+      0.7934575700728317,
+      0.7857054182299712,
+      0.7994165195321121,
+      0.7962439306996248,
+      0.7860916464356654
     ]
   },
   "auc_model": {
-    "value": 0.7910555670316051,
+    "value": 0.7961128889869785,
     "ci": [
-      0.7459657767073213,
-      0.8358113031250328
+      0.7551187661382057,
+      0.8365689510777565
     ]
   },
   "auc_ptau217_alone": {
-    "value": 0.7714637988019005,
+    "value": 0.7687320679761642,
     "ci": [
-      0.7249061501891756,
-      0.8177276152451683
+      0.7274564645653937,
+      0.8112051081397638
     ]
   },
   "thresholds": {
@@ -59,12 +61,12 @@
     "negative": null
   },
   "oof_triage": {
-    "n": 600,
-    "n_lp_positive": 188,
-    "n_lp_negative": 412,
+    "n": 578,
+    "n_lp_positive": 184,
+    "n_lp_negative": 394,
     "called_positive": 0,
     "called_negative": 0,
-    "inconclusive": 600,
+    "inconclusive": 578,
     "true_positive": 0,
     "false_positive": 0,
     "true_negative": 0,
@@ -89,11 +91,11 @@
     },
     "resolved": {
       "k": 0,
-      "n": 600,
+      "n": 578,
       "value": 0.0,
       "ci": [
         0.0,
-        0.006129271330669258
+        0.006361821757772149
       ]
     },
     "accuracy_resolved": {
@@ -107,20 +109,20 @@
     },
     "positives_ruled_in": {
       "k": 0,
-      "n": 188,
+      "n": 184,
       "value": 0.0,
       "ci": [
         0.0,
-        0.01943044662682331
+        0.01984862788420177
       ]
     },
     "negatives_ruled_out": {
       "k": 0,
-      "n": 412,
+      "n": 394,
       "value": 0.0,
       "ci": [
         0.0,
-        0.008913626875775509
+        0.009318945178302764
       ]
     },
     "errors": 0
@@ -150,12 +152,12 @@
       }
     ],
     "metrics": {
-      "n": 600,
-      "n_lp_positive": 188,
-      "n_lp_negative": 412,
+      "n": 578,
+      "n_lp_positive": 184,
+      "n_lp_negative": 394,
       "called_positive": 0,
       "called_negative": 0,
-      "inconclusive": 600,
+      "inconclusive": 578,
       "true_positive": 0,
       "false_positive": 0,
       "true_negative": 0,
@@ -180,11 +182,11 @@
       },
       "resolved": {
         "k": 0,
-        "n": 600,
+        "n": 578,
         "value": 0.0,
         "ci": [
           0.0,
-          0.006129271330669258
+          0.006361821757772149
         ]
       },
       "accuracy_resolved": {
@@ -198,20 +200,20 @@
       },
       "positives_ruled_in": {
         "k": 0,
-        "n": 188,
+        "n": 184,
         "value": 0.0,
         "ci": [
           0.0,
-          0.01943044662682331
+          0.01984862788420177
         ]
       },
       "negatives_ruled_out": {
         "k": 0,
-        "n": 412,
+        "n": 394,
         "value": 0.0,
         "ci": [
           0.0,
-          0.008913626875775509
+          0.009318945178302764
         ]
       },
       "errors": 0
@@ -220,53 +222,53 @@
   "importance": [
     {
       "feature": "ptau217",
-      "mean_auc_decrease": 0.21271130945040967,
-      "sd": 0.07381844126791952
+      "mean_auc_decrease": 0.21064416899859933,
+      "sd": 0.05429058213345068
     },
     {
       "feature": "egfr",
-      "mean_auc_decrease": 0.028775087164743397,
-      "sd": 0.022783240535524385
+      "mean_auc_decrease": 0.034922775745560526,
+      "sd": 0.008218381480654869
     },
     {
       "feature": "triglycerides",
-      "mean_auc_decrease": 0.01323853440337352,
-      "sd": 0.01730619174178108
+      "mean_auc_decrease": 0.01182728492855076,
+      "sd": 0.013016204831180973
     },
     {
       "feature": "sleep_apnea",
-      "mean_auc_decrease": 0.00762636013993181,
-      "sd": 0.005463912739324299
-    },
-    {
-      "feature": "anemia",
-      "mean_auc_decrease": 0.005990212802777601,
-      "sd": 0.0019466133901710006
-    },
-    {
-      "feature": "bmi",
-      "mean_auc_decrease": 0.002527167268107964,
-      "sd": 0.0099841489638612
+      "mean_auc_decrease": 0.008687743244705289,
+      "sd": 0.006372129622979218
     },
     {
       "feature": "clinical_stage",
-      "mean_auc_decrease": 0.001240224402449739,
-      "sd": 0.0033211003034926724
-    },
-    {
-      "feature": "stroke",
-      "mean_auc_decrease": -0.00012836970474965347,
-      "sd": 0.00025673940949930694
+      "mean_auc_decrease": 0.001931351994643147,
+      "sd": 0.003415658124344815
     },
     {
       "feature": "hypertension",
-      "mean_auc_decrease": -0.0007059184244175397,
-      "sd": 0.009109099657922693
+      "mean_auc_decrease": 0.0006355722811418874,
+      "sd": 0.0029854034225517906
+    },
+    {
+      "feature": "bmi",
+      "mean_auc_decrease": 0.0006321657587480265,
+      "sd": 0.010633178788616804
+    },
+    {
+      "feature": "anemia",
+      "mean_auc_decrease": 0.00041115117064484364,
+      "sd": 0.005275458180754455
+    },
+    {
+      "feature": "stroke",
+      "mean_auc_decrease": -9.104040749607467e-05,
+      "sd": 0.0008142618555345765
     },
     {
       "feature": "apoe4",
-      "mean_auc_decrease": -0.0012195121951219167,
-      "sd": 0.0032616390215704895
+      "mean_auc_decrease": -0.0014860624987207416,
+      "sd": 0.002022918024244792
     }
   ],
   "decision_rule": {

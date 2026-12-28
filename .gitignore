@@ -10,14 +10,39 @@ models/*
 !models/.gitkeep
 # ...except the shipped default model
 !models/default/
-!models/default_*/
+!models/default_logistic_regression/
+!models/default_gradient_boosting/
+!models/default_extra_trees/
+!models/default_svm/
+!models/default_xgboost/
+!models/default_spline_logistic/
+!models/default_ensemble/
 
 # PATIENT DATA MUST NEVER BE COMMITTED.
 # Only the synthetic demo files and the template are tracked.
+# Every spreadsheet, table and trained model is ignored, wherever it is saved; the public
+# (synthetic / open-data) files are listed one by one or by their public folder.
+*.xlsx
+*.xlsm
+*.xls
+*.xlsb
+*.ods
+*.csv
+*.tsv
+*.sav
+*.dta
+*.parquet
 data/*
 !data/synthetic/
+!data/synthetic/synthetic_*.xlsx
+!data/synthetic/training_sets/v[123]_*.xlsx
 !data/default_training/
+data/default_training/*
+!data/default_training/synthetic_training_dataset.xlsx
+!data/default_training/*.md
 !data/external/
+!data/external/chs_mri_rigr.csv
+!data/external/knight_adrc_csf_ad_data.csv
 !data/README.md
 *_results.xlsx
 *_with_predictions.xlsx
@@ -29,8 +54,12 @@ Thumbs.db
 .idea/
 .vscode/
 ~$*.xlsx
-# example files are tracked even when they look like outputs
-!examples/*.xlsx
+# public example files, template and result tables
+!examples/example_[123]_*.xlsx
+!examples/test_sample_56_patients*.xlsx
+!templates/patient_data_template.xlsx
+!docs/forward_selection.csv
+!models/default*/training_predictions.xlsx
 
 # portable Windows bundle (build with tools/build_portable.py)
 dist/

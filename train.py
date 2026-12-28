@@ -44,14 +44,18 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = load_config(args.config)
-    from greyzone_rf.default_model import default_dir, shipped_types, train_default
+    from greyzone_rf.default_model import PrivacyError, default_dir, shipped_types, train_default
 
     kinds = shipped_types(cfg) if args.model == "all" else [args.model]
     if args.default:
         for kind in kinds:
             print(tr("Training the DEFAULT model from {file} ...", file=cfg["default_model"]["training_file"])
                   + f"  [{model_label(kind)}]", flush=True)
-            bundle = train_default(cfg, nested=args.nested, kind=kind)
+            try:
+                bundle = train_default(cfg, nested=args.nested, kind=kind)
+            except PrivacyError as exc:
+                print(tr("ERROR: {exc}", exc=exc), file=sys.stderr)
+                return 1
             print(markdown_report(bundle))
             print("\n" + tr("Default model saved to {folder} (with manifest.json).",
                             folder=default_dir(cfg, kind).relative_to(PROJECT_ROOT)) + "\n", flush=True)

@@ -11,8 +11,8 @@ answer can therefore be much higher than 5%. What matters clinically is:
     "Of the patients the tool calls POSITIVE, how many are truly positive?"  (PPV)
     "Of the patients the tool calls NEGATIVE, how many are truly negative?"  (NPV)
 
-So this module selects two thresholds on the Random-Forest score so that the
-PPV of POSITIVE calls and the NPV of NEGATIVE calls reach the target (95%),
+So this module selects two thresholds on the model's score so that the
+PPV of POSITIVE calls and the NPV of NEGATIVE calls reach the target (config.yaml: 90%),
 and - by default - requires the *lower* one-sided Clopper-Pearson confidence
 bound of that PPV/NPV to reach the target, not just the point estimate.
 """

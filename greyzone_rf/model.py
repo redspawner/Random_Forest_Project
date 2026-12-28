@@ -2,7 +2,9 @@
 
 Procedure (what "training" means here)
 --------------------------------------
-1. Keep grey-zone patients with a lumbar-puncture (LP) result.
+1. Keep grey-zone patients with a lumbar-puncture (LP) result: one row per patient (repeated visits would
+   leak between training and test folds and count the same evidence twice) and no red-flag patients (the
+   model is never applied to them, so they must not count as evidence or as LPs avoided).
 2. Repeated stratified K-fold cross-validation: every patient gets an
    out-of-fold (OOF) model score from models that never saw them.
 3. On those OOF scores choose two thresholds:
@@ -21,6 +23,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import platform
+from collections import Counter
 from pathlib import Path
 from typing import Callable
 
@@ -34,7 +37,7 @@ from sklearn.metrics import roc_auc_score, roc_curve
 from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold
 
 from .config import config_snapshot, model_feature_names
-from .data import PreparedData, in_grey_zone
+from .data import PreparedData, in_grey_zone, patient_key
 from .estimators import DEFAULT_TYPE, build_estimator, model_label, model_type
 from .explain import background_sample
 from .resampling import resample
@@ -45,6 +48,7 @@ from .stats import (INCONCLUSIVE, apply_thresholds, bootstrap_auc_ci, minimum_ca
 
 FORMAT_VERSION = 1
 MIN_PER_CLASS = 5
+MIN_OBSERVED, MIN_OBSERVED_FRACTION = 10, 0.05      # a variable needs this many values to be used
 Progress = Callable[[float, str], None] | None
 
 
@@ -145,8 +149,10 @@ def fit_procedure(X, y, cfg, n_repeats, seed, importance=False, counter=None, pa
     oof = out_of_fold_scores(X, y, cfg, n_repeats, seed, importance, counter, parallel, aug)
     kwargs = dict(use_bound=bool(dec["use_confidence_bound"]), confidence=float(dec["confidence_level"]),
                   min_calls=int(dec["min_calls_per_side"]))
-    sel_pos = select_threshold(oof["scores"], y, "positive", float(dec["target_ppv"]), **kwargs)
-    sel_neg = select_threshold(oof["scores"], y, "negative", float(dec["target_npv"]), **kwargs)
+    # Evidence = patients the model may really be used for (too much missing data -> always INCONCLUSIVE)
+    usable = missing_fraction(X) <= float(dec["max_missing_fraction"])
+    sel_pos = select_threshold(oof["scores"][usable], y[usable], "positive", float(dec["target_ppv"]), **kwargs)
+    sel_neg = select_threshold(oof["scores"][usable], y[usable], "negative", float(dec["target_npv"]), **kwargs)
     forest = build_forest(cfg, seed, n_jobs=None if parallel else 1).fit(*_training_set(X, y, aug, cfg, seed))
     if counter:
         counter.step(translate("Fitting the final model"))
@@ -199,6 +205,8 @@ def _select_training_rows(prepared: PreparedData, cfg: dict) -> tuple[np.ndarray
         "missing_lp_result": int(np.sum(~has_label)),
         "missing_ptau217": int(np.sum(has_label & ~has_ptau)),
         "outside_grey_zone": 0,
+        "red_flag": 0,
+        "repeated_patients": 0,
     }
     messages = []
     if cfg["grey_zone"]["train_only_on_grey_zone"]:
@@ -208,12 +216,33 @@ def _select_training_rows(prepared: PreparedData, cfg: dict) -> tuple[np.ndarray
             messages.append(translate("{n} patient(s) with p-tau217 outside the grey zone were excluded from "
                                       "training.", n=int(outside.sum())))
         keep &= grey
+    flags = [c for c in cfg["decision"].get("red_flags") or [] if c in prepared.table.columns]
+    if flags:
+        flagged = (prepared.table[flags] == 1).any(axis=1).to_numpy()
+        exclusions["red_flag"] = int((keep & flagged).sum())
+        keep &= ~flagged
+    seen: set[str] = set()
+    for i in np.flatnonzero(keep):                      # first usable row of each patient
+        key = patient_key(prepared.ids[i])
+        if key in seen:
+            keep[i] = False
+            exclusions["repeated_patients"] += 1
+        seen.add(key)
+    if exclusions["repeated_patients"]:
+        messages.append(translate("{n} repeated row(s) of the same patient_id were excluded: only the first usable "
+                                  "row of each patient is used.", n=exclusions["repeated_patients"]))
     if exclusions["missing_lp_result"]:
         messages.append(translate("{n} row(s) without a usable LP result were excluded.",
                                   n=exclusions["missing_lp_result"]))
     if exclusions["missing_ptau217"]:
         messages.append(translate("{n} row(s) without p-tau217 were excluded.", n=exclusions["missing_ptau217"]))
     return np.flatnonzero(keep), exclusions, messages
+
+
+def usable_features(table: pd.DataFrame, candidates: list[str]) -> list[str]:
+    """Variables with enough observed values and at least two different ones (p-tau217 is always kept)."""
+    needed = max(MIN_OBSERVED, MIN_OBSERVED_FRACTION * len(table))
+    return [f for f in candidates if f == "ptau217" or (table[f].notna().sum() >= needed and table[f].nunique() > 1)]
 
 
 def _augmentation_name(cfg: dict, augmentation) -> str:
@@ -275,11 +304,12 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
 
     table = prepared.table.iloc[rows].reset_index(drop=True)
     candidates = model_feature_names(cfg)
-    features = [f for f in candidates if table[f].notna().any()]
+    features = usable_features(table, candidates)
     dropped = [f for f in candidates if f not in features]
     if dropped:
-        messages.append(translate("Variables with no data in the training file (not used by the model): {names}.",
-                                  names=", ".join(column_name(f) for f in dropped)))
+        messages.append(translate("Variables without enough data in the training file (not used by the model): "
+                                  "{names}.", names=", ".join(f"{column_name(f)} ({int(table[f].notna().sum())})"
+                                                              for f in dropped)))
     sparse = [f"{column_name(f)} ({table[f].isna().mean():.0%})" for f in features if table[f].isna().mean() > 0.4]
     if sparse:
         messages.append(translate("Variables missing in more than 40% of patients: {names}.", names=", ".join(sparse)))
@@ -287,6 +317,9 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
     if issues:
         messages.append(translate("{n} training patient(s) had implausible/invalid values; those values were "
                                   "treated as missing (see the OOF predictions file).", n=issues))
+        per_variable = Counter(v for i in rows for v in set(prepared.row_issue_vars[i]))
+        messages.append(translate("Values not understood, by variable: {names}.", names=", ".join(
+            f"{column_name(v)} ({n})" for v, n in per_variable.most_common())))
 
     X = table[features]
     folds = _n_folds(y, val["cv_folds"])
@@ -320,6 +353,17 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
             messages.append(translate("No threshold reached the safety target for {word} calls with the current "
                                       "data: the model will never call a patient {side}. More patients are needed.",
                                       word=word, side=translate(side.upper())))
+
+    if nested_result:
+        for side, metric, target in (("positive", "ppv", "target_ppv"), ("negative", "npv", "target_npv")):
+            seen = nested_result["metrics"][metric]
+            target = float(cfg["decision"][target])
+            if proc["thresholds"][side] is not None and seen["n"] and seen["value"] < target:
+                messages.append(translate("Caution: in the honest (nested) validation the {metric} was {v:.1%} "
+                                          "({n} calls), below the {t:.0%} target, although a threshold was accepted. "
+                                          "Confirm it on new patients before relying on {side} calls.",
+                                          metric=translate(metric.upper()), v=seen["value"], n=seen["n"], t=target,
+                                          side=translate(side.upper())))
 
     predictions = pd.DataFrame({
         "patient_id": [prepared.ids[i] for i in rows],

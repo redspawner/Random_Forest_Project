@@ -13,6 +13,9 @@ from greyzone_rf.data import prepare_table
 from greyzone_rf.model import train_model
 from greyzone_rf.synthetic import grey_zone_cohort
 
+# red-flag patients (atypical_features = 1) are never training evidence
+N_ELIGIBLE = int((grey_zone_cohort(240, seed=5, version=2)["atypical_features"] != 1).sum())
+
 
 @pytest.fixture(scope="module")
 def cfg():
@@ -61,8 +64,8 @@ def test_augmentation_is_training_only(cfg, train):
     c = copy.deepcopy(cfg)
     c["augmentation"] = {"enabled": False, "ratio": 1.0}
     b = train_model(train, c, nested=True, model_type_name="logistic_regression", augmentation=aug)
-    assert len(b["oof_scores"]) == 240                                          # scores only for real patients
-    assert b["report"]["nested"]["metrics"]["n"] == 240
+    assert len(b["oof_scores"]) == N_ELIGIBLE                                          # scores only for real patients
+    assert b["report"]["nested"]["metrics"]["n"] == N_ELIGIBLE
     assert any("augmented" in m for m in b["report"]["messages"])
 
 
@@ -83,7 +86,7 @@ def test_resampling_is_training_only(cfg, train, method):
     c = copy.deepcopy(cfg)
     c["resampling"] = {"method": method, "ratio": 1.0, "k": 5}
     b = train_model(train, c, nested=True, model_type_name="logistic_regression")
-    assert len(b["oof_scores"]) == 240 and b["report"]["nested"]["metrics"]["n"] == 240
+    assert len(b["oof_scores"]) == N_ELIGIBLE and b["report"]["nested"]["metrics"]["n"] == N_ELIGIBLE
 
 
 def test_smote_keeps_categories_and_missing():

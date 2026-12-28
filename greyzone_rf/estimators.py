@@ -132,7 +132,7 @@ class SplineFeatures(BaseEstimator, TransformerMixin):
         self.columns_ = list(frame.columns)
         self.log_ = LogSkewed().fit(frame)
         values = pd.DataFrame(self.log_.transform(frame), columns=self.columns_)
-        self.imputer_ = SimpleImputer(strategy="median", add_indicator=True).fit(values)
+        self.imputer_ = SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True).fit(values)
         filled = pd.DataFrame(self.imputer_.transform(values)[:, :len(self.columns_)], columns=self.columns_)
         self.spline_cols_ = [c for c in self.columns_ if c in SPLINE_COLUMNS and filled[c].nunique() > 5]
         self.linear_cols_ = [c for c in self.columns_ if c not in self.spline_cols_]
@@ -222,7 +222,7 @@ class PortableXGB(BaseEstimator):
 
 def _imputed_pipeline(final, log_transform: bool):
     steps = [LogSkewed()] if log_transform else []
-    steps += [SimpleImputer(strategy="median", add_indicator=True), StandardScaler(), final]
+    steps += [SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True), StandardScaler(), final]
     return make_pipeline(*steps)
 
 

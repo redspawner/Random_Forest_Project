@@ -1,6 +1,6 @@
 # Session notes - state of the project and decisions (for continuing the work)
 
-Last updated 2026-11-15. Branch `claude/alzheimer-rf-prediction-pzvrf5` (GitHub redspawner/Random_Forest_Project).
+Last updated 2026-12-28. Branch `claude/alzheimer-rf-prediction-pzvrf5` (GitHub redspawner/Random_Forest_Project).
 All work is committed and pushed. Detailed explanations: `README.md`, `docs/PROJECT_GUIDE.md`,
 `docs/VARIABLE_ANALYSIS.md`, `data/default_training/DATASET_CARD.md`.
 
@@ -32,6 +32,20 @@ later with a Coimbra cohort. Answer in English. The user's own guidelines overri
   Trained on `data/default_training/synthetic_training_dataset.xlsx` (600 grey-zone patients; the user
   rejected 2,500 as unrealistic). `train.py --default` retrains it. The app retrains it automatically if
   it is missing or incompatible.
+
+## Update 2026-12-28: ready for a real hospital file (Coimbra data expected end of January)
+- **Reading:** Portuguese labels, A+T+/A-T-, "+/-", APOE without slash or turned into a date, stage descriptions, H/M sex,
+  `>60` eGFR, Windows CSV, title rows, other sheets, conflicting p-tau217 columns refused. `diagnosis` is no longer an
+  alias of the LP result. Problems in columns the model does not use no longer block a patient.
+- **Training:** one row per patient; red-flag patients left out (never classified in use); patients missing > 50 % do
+  not count for the thresholds; variables with fewer than 10 values or 5 % are dropped. Shipped models retrained (578
+  patients, same conclusions). A warning appears when the nested PPV/NPV is below target.
+- **Data check** before training: `greyzone_rf/datacheck.py`, Train tab, `check_data.py`.
+- **Privacy:** the GitHub repository is PUBLIC. `.gitignore` blocks all spreadsheets and models except listed public
+  files; `train.py --default` refuses non-synthetic data into `models/default*`.
+- **Tests:** `tests/test_hospital_file.py`. Stress tests of the safety rule: end of `docs/MODEL_COMPARISON.md`
+  (valid for a similar patient mix, not when prevalence changes).
+- **Open (user decides):** training on all LP patients and not only the grey zone (small gain below ~300 patients).
 
 ## Update 2026-11-20 (third round): extra factors, SMOTE, training-set library
 - **Generator version 3** = v2 + TSH / thyroid disease, sleep apnoea, MRI MTA / Fazekas (about half missing),

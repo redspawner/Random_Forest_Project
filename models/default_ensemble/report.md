@@ -1,16 +1,17 @@
 # Training report - grey-zone Ensemble (average)
 
-*Trained 2026-11-20T11:58:27* - source: `synthetic_training_dataset.xlsx`
+*Trained 2026-12-28T13:29:29* - source: `synthetic_training_dataset.xlsx`
 
 ## Cohort
 - Rows in file: 600; excluded: 0 without LP result, 0 without p-tau217, 0 outside the grey zone [0.14-0.43 pg/mL].
-- **Training patients: 600** (188 LP-positive, 412 LP-negative; prevalence 31.3%).
+- Also excluded: 22 with a red flag (never classified by the model, always referred to LP) and 0 repeated row(s) of the same patient.
+- **Training patients: 578** (184 LP-positive, 394 LP-negative; prevalence 31.8%).
 - Model: **Ensemble (average)** (members=['random_forest', 'logistic_regression', 'gradient_boosting']).
 - Variables used (10): egfr, triglycerides, anemia, ptau217, apoe4, hypertension, stroke, clinical_stage, bmi, sleep_apnea.
 
 ## Discrimination (repeated cross-validation)
-- Ensemble (average) AUC: **0.802** (95% CI 0.757-0.846); 5-fold x 5 repeats, AUC per repeat 0.795-0.808.
-- p-tau217 alone (inside the grey zone): AUC 0.771 (95% CI 0.725-0.818).
+- Ensemble (average) AUC: **0.803** (95% CI 0.760-0.844); 5-fold x 5 repeats, AUC per repeat 0.798-0.806.
+- p-tau217 alone (inside the grey zone): AUC 0.769 (95% CI 0.727-0.811).
 
 ## Decision thresholds used for new patients
 Rule: PPV >= 90% for POSITIVE calls and NPV >= 90% for NEGATIVE calls, using the one-sided 95% Clopper-Pearson lower bound >= target.
@@ -25,11 +26,11 @@ Everything between the two thresholds is **INCONCLUSIVE -> lumbar puncture**.
 ## Honest estimate for NEW patients (nested cross-validation)
 The whole procedure (cross-validation, threshold selection, final model) was repeated in 5 outer folds and applied to patients it had never seen:
 
-- **Lumbar punctures avoided (patients resolved): 0.0% (95% CI 0.0%-0.6%; 0/600)**
+- **Lumbar punctures avoided (patients resolved): 0.0% (95% CI 0.0%-0.6%; 0/578)**
 - PPV of POSITIVE calls: n/a (no calls)
 - NPV of NEGATIVE calls: n/a (no calls)
-- Wrong calls: 0 (0 false positive, 0 false negative) out of 600 grey-zone patients
-- Remaining INCONCLUSIVE (sent to LP): 600
+- Wrong calls: 0 (0 false positive, 0 false negative) out of 578 grey-zone patients
+- Remaining INCONCLUSIVE (sent to LP): 578
 - Thresholds chosen in each outer fold: pos none / neg none; pos none / neg none; pos none / neg none; pos none / neg none; pos none / neg none
 
 ## How many patients does the 95% rule need?
@@ -37,14 +38,14 @@ To prove PPV/NPV >= 90% with 95% confidence, a threshold must classify at least:
 
 ## Most informative variables (permutation importance)
 
-1. ptau217 (AUC drop 0.214)
-2. egfr (AUC drop 0.023)
+1. ptau217 (AUC drop 0.215)
+2. egfr (AUC drop 0.031)
 3. triglycerides (AUC drop 0.011)
 4. sleep_apnea (AUC drop 0.009)
-5. bmi (AUC drop 0.005)
-6. anemia (AUC drop 0.005)
-7. apoe4 (AUC drop 0.001)
-8. hypertension (AUC drop -0.001)
+5. hypertension (AUC drop 0.007)
+6. bmi (AUC drop 0.006)
+7. apoe4 (AUC drop 0.005)
+8. anemia (AUC drop 0.003)
 
 ## Warnings
 

@@ -21,8 +21,8 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from .config import model_feature_names
-from .data import PreparedData, in_grey_zone
-from .model import out_of_fold_scores
+from .data import PreparedData
+from .model import _select_training_rows, out_of_fold_scores, usable_features
 from .stats import apply_thresholds, select_threshold, triage_metrics
 
 
@@ -44,12 +44,10 @@ def variable_contributions(prepared: PreparedData, cfg: dict, repeats: int = 3, 
     is the standard deviation of the full model over ``baseline_seeds`` seeds."""
     cfg = copy.deepcopy(cfg)
     cfg["validation"]["cv_repeats"] = repeats
-    labels = prepared.labels.to_numpy(float)
-    ptau = prepared.table["ptau217"].to_numpy(float)
-    keep = ~np.isnan(labels) & ~np.isnan(ptau) & in_grey_zone(ptau, cfg)
-    table = prepared.table[keep].reset_index(drop=True)
-    y = labels[keep].astype(int)
-    features = [f for f in model_feature_names(cfg) if table[f].notna().any()]
+    keep, _, _ = _select_training_rows(prepared, cfg)            # same patients as in training
+    table = prepared.table.iloc[keep].reset_index(drop=True)
+    y = prepared.labels.to_numpy(float)[keep].astype(int)
+    features = usable_features(table, model_feature_names(cfg))
     seed0 = int(cfg["validation"]["random_state"])
     total = baseline_seeds + seeds * (len(features) - 1)
     done = [0]
@@ -105,12 +103,10 @@ def forward_selection(prepared: PreparedData, cfg: dict, max_variables: int | No
     """
     cfg = copy.deepcopy(cfg)
     cfg["validation"]["cv_repeats"] = repeats
-    labels = prepared.labels.to_numpy(float)
-    ptau = prepared.table["ptau217"].to_numpy(float)
-    keep = ~np.isnan(labels) & ~np.isnan(ptau) & in_grey_zone(ptau, cfg)
-    table = prepared.table[keep].reset_index(drop=True)
-    y = labels[keep].astype(int)
-    pool = [f for f in model_feature_names(cfg) if table[f].notna().any() and f not in start]
+    keep, _, _ = _select_training_rows(prepared, cfg)            # same patients as in training
+    table = prepared.table.iloc[keep].reset_index(drop=True)
+    y = prepared.labels.to_numpy(float)[keep].astype(int)
+    pool = [f for f in usable_features(table, model_feature_names(cfg)) if f not in start]
     seed = int(cfg["validation"]["random_state"])
     chosen = list(start)
     first = _evaluate(table[chosen], y, cfg, seed)

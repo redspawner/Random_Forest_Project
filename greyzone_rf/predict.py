@@ -7,6 +7,7 @@ import io
 import numpy as np
 import pandas as pd
 
+from .config import feature_specs
 from .data import PreparedData, in_grey_zone
 from .estimators import model_label, model_short
 from .i18n import column_name, tr
@@ -33,6 +34,17 @@ def _pv_text(detail: dict | None, kind: str, confidence: float) -> str:
               lb=detail["lower_bound"], k=detail["n_correct"], n=detail["n_called"])
 
 
+def blocking_variables(bundle_features: list[str], prepared: PreparedData, cfg: dict, row: int) -> set[str]:
+    """Variables whose data problems must stop the classification of this patient: those the model uses, the
+    red flags, p-tau217, and the inputs of a computed variable that could not be computed."""
+    relevant = {"ptau217", *bundle_features, *(cfg["decision"].get("red_flags") or [])}
+    for spec in feature_specs(cfg):
+        if spec.compute and spec.name in bundle_features and np.isnan(prepared.table[spec.name].iloc[row]):
+            relevant |= set({"ckd_epi_2021": ("creatinine", "age", "sex"),
+                             "anemia_who": ("hemoglobin", "sex")}.get(spec.compute) or spec.ratio_parts)
+    return relevant
+
+
 def predict_prepared(bundle: dict, prepared: PreparedData) -> pd.DataFrame:
     """Return one row per patient with the decision and its justification."""
     cfg = bundle["config"]
@@ -49,7 +61,14 @@ def predict_prepared(bundle: dict, prepared: PreparedData) -> pd.DataFrame:
     grey = in_grey_zone(ptau, cfg)
     miss = missing_fraction(X)
     scores = np.full(prepared.n, np.nan)
-    usable = grey & np.array([not issues for issues in prepared.row_issues])
+    # Problems in columns this model does not use (e.g. TSH = "normal") are reported but do not block.
+    blocking, ignored = [], []
+    for i in range(prepared.n):
+        relevant = blocking_variables(features, prepared, cfg, i) if prepared.row_issues[i] else set()
+        pairs = list(zip(prepared.row_issue_vars[i], prepared.row_issues[i]))
+        blocking.append([text for var, text in pairs if var in relevant])
+        ignored.append([text for var, text in pairs if var not in relevant])
+    usable = grey & np.array([not issues for issues in blocking])
     if usable.any():
         scores[usable] = bundle["model"].predict_proba(X[usable])[:, 1]
     codes = apply_thresholds(np.nan_to_num(scores, nan=0.5), thresholds["positive"], thresholds["negative"])
@@ -59,8 +78,10 @@ def predict_prepared(bundle: dict, prepared: PreparedData) -> pd.DataFrame:
     flagged = [[c for c in red_flags if prepared.table[c].iloc[i] == 1] for i in range(prepared.n)]
     rows = []
     for i in range(prepared.n):
-        issues = prepared.row_issues[i]
+        issues = blocking[i]
         notes = list(prepared.row_notes[i])
+        if ignored[i]:
+            notes.append(tr("ignored, not used by this model: {issues}", issues="; ".join(ignored[i])))
         missing_vars = [column_name(f) for f in features if np.isnan(X.iloc[i][f])]
         score = scores[i]
         if issues:
@@ -244,7 +265,7 @@ def annotated_original(results: pd.DataFrame, prepared: PreparedData, bundle: di
     if source["kind"] == "excel":
         wb = load_workbook(io.BytesIO(source["content"]))
         ws = wb[source["sheet"]]
-        rows = source["rows"]
+        rows, header_row = source["rows"], source.get("header_row", 1)
     else:
         wb = Workbook()
         ws = wb.active
@@ -252,9 +273,9 @@ def annotated_original(results: pd.DataFrame, prepared: PreparedData, bundle: di
         ws.append([str(c) for c in prepared.raw.columns])
         for record in prepared.raw.itertuples(index=False):
             ws.append([None if pd.isna(v) else v for v in record])
-        rows = list(range(2, prepared.n + 2))
+        rows, header_row = list(range(2, prepared.n + 2)), 1
 
-    headers = {str(c.value).strip(): c.column for c in ws[1] if c.value is not None}
+    headers = {str(c.value).strip(): c.column for c in ws[header_row] if c.value is not None}
     # Start after the last column that holds ANY value (also unnamed columns), so nothing is overwritten.
     # AI columns that already exist (re-uploaded file) are reused in place.
     last = max((c.column for row in ws.iter_rows() for c in row if c.value is not None), default=0)
@@ -264,7 +285,7 @@ def annotated_original(results: pd.DataFrame, prepared: PreparedData, bundle: di
             last += 1
             headers[name] = last
         columns[name] = headers[name]
-        cell = ws.cell(row=1, column=columns[name], value=name)
+        cell = ws.cell(row=header_row, column=columns[name], value=name)
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="DCE8F8")
 

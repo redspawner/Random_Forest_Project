@@ -192,6 +192,9 @@ def markdown_report(bundle: dict) -> str:
            "outside the grey zone [{lo}-{hi} pg/mL].", rows=c["rows_in_file"], no_lp=c["missing_lp_result"],
            no_ptau=c["missing_ptau217"], outside=c["outside_grey_zone"], lo=gz["ptau217_lower"],
            hi=gz["ptau217_upper"]),
+        *([tr("- Also excluded: {flag} with a red flag (never classified by the model, always referred to LP) and "
+              "{rep} repeated row(s) of the same patient.", flag=c.get("red_flag", 0), rep=c.get("repeated_patients", 0))]
+          if c.get("red_flag") or c.get("repeated_patients") else []),
         tr("- **Training patients: {n}** ({pos} LP-positive, {neg} LP-negative; prevalence {prev:.1%}).",
            n=c["n_train"], pos=c["n_lp_positive"], neg=c["n_lp_negative"], prev=c["prevalence"]),
         tr("- Model: **{model}** ({params}).", model=label, params=params),

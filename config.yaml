@@ -23,7 +23,8 @@ columns:
   label: lp_result              # lumbar-puncture (CSF) result: Positive / Negative
                                 #   -> needed only in the TRAINING file
   patient_id_aliases: [id, patient, patientid, doente, id_doente, processo, record_id]
-  label_aliases: [lp, csf_result, pl_result, puncao_lombar, label, diagnosis, csf]
+  # (not "diagnosis": a clinical diagnosis is not a lumbar-puncture result)
+  label_aliases: [lp, csf_result, pl_result, puncao_lombar, resultado_lcr, label, csf]
 
 default_model:
   # The dataset the shipped ("out of the box") model is trained on, kept as a file in the

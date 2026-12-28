@@ -71,6 +71,10 @@ This translates into a **supervised binary classification** problem:
      if age and sex are known), the Aβ42/40 ratio and the p-tau217/Aβ42 ratio.
   5. **ignores unknown columns** and lists them. This prevents, for example, a record number
      from becoming a model variable.
+  6. **chooses the training patients:** one row per patient and no red-flag patients. Repeated visits in both
+     training and test folds would make the results look much better than they are (in a test, the Random Forest
+     AUC rose from 0.82 to a false 0.997 when every patient was entered three times).
+  7. **reports everything before training** in the *data check* (`greyzone_rf/datacheck.py`, `check_data.py`).
 - **Why:** real hospital spreadsheets are messy, and a clinical tool must fail loudly, not
   silently.
 - **Where:** `greyzone_rf/data.py`; tests in `tests/test_data.py`.

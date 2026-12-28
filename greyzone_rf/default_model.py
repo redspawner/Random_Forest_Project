@@ -23,8 +23,13 @@ from pathlib import Path
 from .config import PROJECT_ROOT, load_config
 from .data import load_patient_file
 from .estimators import DEFAULT_TYPE, MODEL_TYPES
+from .i18n import tr
 from .model import load_bundle, save_bundle, train_model
 from .report import write_report
+
+
+class PrivacyError(ValueError):
+    """Raised instead of writing a model trained on (possibly) real patients into a folder tracked by git."""
 
 
 def _paths(cfg: dict, kind: str = DEFAULT_TYPE) -> tuple[Path, Path]:
@@ -59,6 +64,12 @@ def train_default(cfg: dict | None = None, progress=None, nested: bool | None = 
     """Train the default model of one model type from the configured dataset and write the manifest."""
     cfg = cfg or load_config()
     data_path, model_dir = _paths(cfg, kind)
+    folder = str(model_dir.relative_to(PROJECT_ROOT)) if model_dir.is_relative_to(PROJECT_ROOT) else ""
+    if Path(folder).as_posix().startswith("models/default") and "synthetic" not in str(
+            data_path.relative_to(PROJECT_ROOT) if data_path.is_relative_to(PROJECT_ROOT) else data_path.name).lower():
+        raise PrivacyError(tr("models/default is uploaded to GitHub, and a trained model contains patient identifiers, "
+                              "LP results and patient values. To use real data as the default, also set "
+                              "default_model.model_dir in config.yaml to a private folder, e.g. models/private."))
     if not data_path.exists():
         raise FileNotFoundError(f"Default training dataset not found: {data_path}")
     prepared = load_patient_file(data_path, cfg, require_label=True)

@@ -709,4 +709,119 @@ PT = {
         "PL evitadas líquidas face a 'PL para todos'",
     'Dotted line: pt = 1 - NPV target ({pt:.2f}): missing one amyloid-positive patient counts as much as {k:.0f} unnecessary LPs.':
         'Linha ponteada: pt = 1 - VPN alvo ({pt:.2f}): falhar um doente amiloide-positivo conta tanto como {k:.0f} PL desnecessárias.',
+    # --- Data check and hospital-file reading ------------------------------------------------------
+    '   of which LP-negative':
+        '   dos quais PL negativa',
+    '   of which LP-positive':
+        '   dos quais PL positiva',
+    "'{name}' has too few values ({n}) and would not be used by the model.":
+        "'{name}' tem poucos valores ({n}) e não seria usada pelo modelo.",
+    "'{name}': {n} of {total} values are impossible or not understood (e.g. {examples}). Check the unit (expected: {unit}) or the coding.":
+        "'{name}': {n} de {total} valores são impossíveis ou não foram compreendidos (ex.: {examples}). Verifique a unidade (esperada: {unit}) ou a codificação.",
+    "'{value}' is not a measured value: computed from creatinine if possible, otherwise treated as missing":
+        "'{value}' não é um valor medido: calculado a partir da creatinina se possível, caso contrário tratado como em falta",
+    '(absent)':
+        '(ausente)',
+    '(computed)':
+        '(calculada)',
+    '- Also excluded: {flag} with a red flag (never classified by the model, always referred to LP) and {rep} repeated row(s) of the same patient.':
+        '- Também excluídos: {flag} com sinal de alarme (nunca classificados pelo modelo, sempre referenciados para PL) e {rep} linha(s) repetida(s) do mesmo doente.',
+    "Column '{header}' mixes H, M and F: M is ambiguous (Mulher or masculino) and was not used.":
+        "A coluna '{header}' mistura H, M e F: M é ambíguo (Mulher ou masculino) e não foi usado.",
+    "Column '{header}' uses H/M: read as H = Homem (male), M = Mulher (female).":
+        "A coluna '{header}' usa H/M: lida como H = Homem, M = Mulher.",
+    'Column in the file':
+        'Coluna no ficheiro',
+    'Columns':
+        'Colunas',
+    'Data check: {n} of {total} rows can be used for training, {k} problem(s) found':
+        'Verificação dos dados: {n} de {total} linhas podem ser usadas no treino, {k} problema(s) encontrado(s)',
+    'Different LP results':
+        'Resultados de PL diferentes',
+    'Download the data check (Excel)':
+        'Descarregar a verificação dos dados (Excel)',
+    'Examples':
+        'Exemplos',
+    'Excel had turned the genotype into a date; read as E{a}/E{b}':
+        'O Excel tinha convertido o genótipo numa data; lido como E{a}/E{b}',
+    'Excluded: no p-tau217 value':
+        'Excluídos: sem valor de p-tau217',
+    'Excluded: no usable LP result':
+        'Excluídos: sem resultado de PL utilizável',
+    'Excluded: outside the grey zone':
+        'Excluídos: fora da zona cinzenta',
+    'Excluded: red flag':
+        'Excluídos: sinal de alarme',
+    'Excluded: repeated row of the same patient':
+        'Excluídos: linha repetida do mesmo doente',
+    'In the model':
+        'No modelo',
+    'It can contain patient identifiers: keep it on this computer.':
+        'Pode conter identificadores de doentes: guarde-o apenas neste computador.',
+    'Median':
+        'Mediana',
+    'Missing':
+        'Em falta',
+    'NOT used: too few values':
+        'NÃO usada: poucos valores',
+    'No lumbar-puncture result column was found: this file cannot be used for training.':
+        'Não foi encontrada a coluna com o resultado da punção lombar: este ficheiro não pode ser usado para treino.',
+    'Not understood':
+        'Não compreendidos',
+    'Note':
+        'Nota',
+    'Patients used for training':
+        'Doentes usados no treino',
+    'Patients with a value':
+        'Doentes com valor',
+    'Problem':
+        'Problema',
+    'Problems':
+        'Problemas',
+    'Repeated patients':
+        'Doentes repetidos',
+    'Rows':
+        'Linhas',
+    'Rows in the file':
+        'Linhas no ficheiro',
+    'Text':
+        'Texto',
+    'Too few patients for training: {pos} LP-positive and {neg} LP-negative.':
+        'Doentes insuficientes para treino: {pos} com PL positiva e {neg} com PL negativa.',
+    'Type':
+        'Tipo',
+    'Values not understood, by variable: {names}.':
+        'Valores não compreendidos, por variável: {names}.',
+    'Variables without enough data in the training file (not used by the model): {names}.':
+        'Variáveis sem dados suficientes no ficheiro de treino (não usadas pelo modelo): {names}.',
+    '_data_check':
+        '_verificacao_dados',
+    "clinical stage '{value}' read as {stage}":
+        "estádio clínico '{value}' lido como {stage}",
+    'ignored, not used by this model: {issues}':
+        'ignorado, não usado por este modelo: {issues}',
+    'models/default is uploaded to GitHub, and a trained model contains patient identifiers, LP results and patient values. To use real data as the default, also set default_model.model_dir in config.yaml to a private folder, e.g. models/private.':
+        'A pasta models/default é enviada para o GitHub, e um modelo treinado contém identificadores, resultados de PL e valores de doentes. Para usar dados reais por omissão, indique também em config.yaml (default_model.model_dir) uma pasta privada, por exemplo models/private.',
+    'not a model variable':
+        'não é variável do modelo',
+    'used':
+        'usada',
+    "{n} lumbar-puncture result(s) are '-' and were read as missing. If '-' means negative, write Negative.":
+        "{n} resultado(s) de punção lombar são '-' e foram lidos como em falta. Se '-' significa negativo, escreva Negativo.",
+    "{n} lumbar-puncture result(s) written as '-' were read as Negative, because the column also uses '+'.":
+        "{n} resultado(s) de punção lombar escritos como '-' foram lidos como Negativo, porque a coluna também usa '+'.",
+    '{n} of the repeated patients have different lumbar-puncture results on different rows: check them.':
+        '{n} dos doentes repetidos têm resultados de punção lombar diferentes em linhas diferentes: verifique-os.',
+    '{n} patient(s) appear on more than one row. Only the first usable row of each is used: put the row you want first (e.g. the blood test closest to the lumbar puncture).':
+        '{n} doente(s) aparecem em mais do que uma linha. Só é usada a primeira linha utilizável de cada um: coloque primeiro a linha pretendida (ex.: a colheita mais próxima da punção lombar).',
+    '{n} repeated row(s) of the same patient_id were excluded: only the first usable row of each patient is used.':
+        '{n} linha(s) repetida(s) do mesmo id_doente foram excluídas: só é usada a primeira linha utilizável de cada doente.',
+    "The columns '{a}' and '{b}' have the same meaning but different values. Delete or rename the one that should not be used.":
+        "As colunas '{a}' e '{b}' têm o mesmo significado mas valores diferentes. Apague ou mude o nome da que não deve ser usada.",
+    'Caution: in the honest (nested) validation the {metric} was {v:.1%} ({n} calls), below the {t:.0%} target, although a threshold was accepted. Confirm it on new patients before relying on {side} calls.':
+        'Atenção: na validação honesta (aninhada) o {metric} foi {v:.1%} ({n} decisões), abaixo do alvo de {t:.0%}, embora um limiar tenha sido aceite. Confirme em novos doentes antes de confiar nas decisões {side}.',
+    'These columns look like personal data: {names}. Delete them and use a study code as patient_id: identifiers are stored inside the trained model.':
+        'Estas colunas parecem conter dados pessoais: {names}. Apague-as e use um código do estudo como id_doente: os identificadores ficam guardados no modelo treinado.',
+    '{n} row(s) have no patient identifier: repeated visits of the same patient cannot be detected there.':
+        '{n} linha(s) não têm identificador do doente: aí não é possível detetar visitas repetidas do mesmo doente.',
 }

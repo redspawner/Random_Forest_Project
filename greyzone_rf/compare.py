@@ -37,8 +37,12 @@ def _nested_arrays(bundle: dict) -> tuple[np.ndarray | None, np.ndarray | None]:
 
 def same_patients(bundles: dict[str, dict]) -> bool:
     """True when all bundles were trained on the same patients (same labels in the same order)."""
-    labels = [np.asarray(b["oof_labels"]) for b in bundles.values()]
-    return all(len(x) == len(labels[0]) and np.array_equal(x, labels[0]) for x in labels)
+    first = next(iter(bundles.values()))
+    for key in ("oof_labels", "training_ptau217"):
+        if not all(np.array_equal(np.asarray(b[key]), np.asarray(first[key])) for b in bundles.values()
+                   if b.get(key) is not None and first.get(key) is not None):
+            return False
+    return True
 
 
 def _ci_text(p: dict) -> str:

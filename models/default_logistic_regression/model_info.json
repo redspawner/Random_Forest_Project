@@ -1,6 +1,6 @@
 {
   "model_type": "logistic_regression",
-  "created": "2026-11-20T11:56:11",
+  "created": "2026-12-28T13:28:00",
   "source_file": "synthetic_training_dataset.xlsx",
-  "n_train": 600
+  "n_train": 578
 }

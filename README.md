@@ -158,24 +158,33 @@ Open the drag-and-drop interface:
 python run_app.py
 ```
 
-The browser opens at <http://localhost:8501>. The app has four tabs:
+The browser opens at <http://localhost:8501>. The app has five tabs:
 
 | Tab | What it does |
 |---|---|
 | **Classify new patients** | Drag and drop an Excel/CSV file → each patient gets POSITIVE / NEGATIVE / INCONCLUSIVE - refer to LP, with the reason. Two downloads: **your own file with the predictions added** (see below), or a separate results report. |
-| **Train model** | Drag and drop a training file with LP results → trains, validates and saves a new model. |
+| **Train model** | Drag and drop a training file with LP results → a **data check** appears at once (see below); then train, validate and save a new model. |
 | **Model report** | Cohort, AUC, chosen thresholds, honest (nested) estimate of LPs avoided and errors, figures. |
+| **Compare models** | All models side by side, decision curves, one file classified by every model. |
 | **Template & help** | Download the Excel template and the demo files, see the data dictionary. |
 
 **"Download my file with the predictions added"** gives back the uploaded workbook unchanged
-(same columns, formatting and other sheets), with five extra columns at the end of each patient's
-row: `AI decision` (colored), `AI RF score`, `AI explanation`, `AI missing variables` and `AI notes`.
+(same columns, formatting and other sheets), with six extra columns at the end of each patient's
+row: `AI decision` (colored), `AI model`, `AI score`, `AI explanation`, `AI missing variables` and `AI notes`.
 A sheet called `AI prediction info` records the model, thresholds, date and disclaimer. A CSV upload
 comes back as an Excel file. If you upload an annotated file again, the `AI ...` columns are
 overwritten, not duplicated, and they are never used as model variables.
 
 Ready-made example files are in `examples/`: a training file, a sample of new patients, and the
 same sample returned with predictions.
+
+**Data check (before training).** As soon as a training file is dropped, the app shows which columns were
+recognised, how many patients have each value, which values were not understood, who would be excluded and why,
+repeated patients, and columns that look like personal data. Nothing is trained yet. Without the app:
+
+```bash
+python check_data.py data/real/my_cohort.xlsx --excel outputs/data_check.xlsx
+```
 
 You can also predict without the app (this writes both files next to the input):
 
@@ -247,17 +256,18 @@ every simulated vs published value, and every assumption.
 
 ### Shipping a model trained on real data
 
-1. Put the real training file (same column layout) in a folder of your choice and point
-   `default_model.training_file` to it.
-2. Run `python train.py --default` and check `models/default/report.md`.
-3. Commit `models/default/` (model, manifest, report) and the updated `config.yaml`.
-4. **Do not commit real patient data to GitHub**, not even to a private repository, without
-   approval from the data-protection officer and the ethics committee. `.gitignore` blocks
-   everything in `data/` except the synthetic folders. The manifest's SHA-256 fingerprint lets you
-   prove which file trained the model without publishing the file.
-5. The trained model itself still contains information about the training patients (tree split
-   values are taken from their data). Treat `model.joblib` from real data as sensitive, and share it
-   only under the same agreements.
+1. Put the real training file (same column layout) in `data/real/` and point
+   `default_model.training_file` to it. Also set `default_model.model_dir: models/private`.
+2. Run `python train.py --default --model all` and check `models/private/report.md`.
+   The program refuses to write a model trained on non-synthetic data into `models/default*`, because those
+   folders are uploaded to GitHub.
+3. **Do not commit real patient data or a model trained on them to GitHub**, not even to a private
+   repository, without approval from the data-protection officer and the ethics committee. A trained model
+   folder contains **patient identifiers, LP results and the full values of up to 100 patients** (the SHAP
+   reference sample). Share it only under the same agreements as the data.
+4. `.gitignore` blocks every spreadsheet, CSV and trained model wherever it is saved, except the public files
+   that are listed one by one. `git add -f` would still override it.
+5. The manifest's SHA-256 fingerprint lets you prove which file trained the model without publishing the file.
 6. Without the dataset in the repository, automatic re-training cannot happen, so install
    `requirements-pinned.txt` to load the shipped model.
 
@@ -296,6 +306,14 @@ The reader is forgiving and records every correction in the output:
 - Patients with p-tau217 outside the grey zone get **NOT APPLICABLE**, together with their Stage-1 result. The model was trained only on grey-zone patients, so it must not extrapolate.
 - Patients missing more than 50 % of the model variables stay **INCONCLUSIVE**.
 - Patients with a **red flag** (`decision.red_flags` in `config.yaml`, by default `atypical_features`) stay **INCONCLUSIVE**. This follows the guidance that atypical presentations need CSF/PET confirmation whatever the plasma result.
+- Only problems in variables that the model uses (or needs to compute one, or the red flag) block a patient. Text in another column, e.g. TSH "normal", is noted and ignored.
+- eGFR reported as `>60` is not a measured value: it is computed from creatinine when possible, otherwise missing. `>90` is used as 90.
+- APOE accepts `E3/E4`, `E3E4`, `ε3ε4`, `34`, 0/1/2, and `3/4` that Excel turned into a date. Clinical stage accepts descriptions such as "DCL amnéstico"; doubtful ones ("DCL?", "sem demência") are rejected.
+- Sex coded H/M (Homem/Mulher) is recognised when the column contains H. If H, M and F are mixed, M is not used.
+- LP results: Positive/Negative, Positivo(a)/Negativo(a), +/-, A+T+, A-T-. **A+T- is not accepted**: write Positive or Negative according to the definition of the study. A clinical "diagnosis" column is never used as the LP result.
+- The table may be below title lines or on another sheet (a sheet called "Patients" is preferred). CSV files saved by Portuguese Excel are read correctly.
+- Two p-tau217 columns with different values: the file is refused, and you choose which one to delete.
+- **Training uses one row per patient** (the first usable one: put the blood test closest to the LP first) and **no red-flag patients**, because the model is never applied to them. A variable needs at least 10 values and 5 % of the patients to be used.
 - Yes/no columns accept yes/no, sim/não, 1/0 and true/false.
 - Columns that are not defined in `config.yaml` are ignored and listed. This applies to any column, so a hospital record number can never become a model variable by accident.
 

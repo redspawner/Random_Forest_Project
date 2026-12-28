@@ -31,18 +31,19 @@ What changed:
 ### The shipped models (600 grey-zone patients; independent check on 6,000 new synthetic patients)
 
 The default dataset is version 3, and the models use 10 variables: the 8 routine ones plus BMI and sleep apnoea
-(docs/EXTRA_FACTORS.md).
+(docs/EXTRA_FACTORS.md). Since 2026-12-28 the 22 red-flag patients are left out of training, so the models use 578 of
+the 600 patients; the other tables in this document were made before that change.
 
 | Model | AUC (CV) | AUC (6,000 new) | Certified POSITIVE / NEGATIVE threshold | LPs avoided | Net LPs avoided per 100 at pt = 0.10 |
 |---|---|---|---|---|---|
-| Random Forest | 0.803 | 0.783 | none / none | 0 % | −1.2 |
-| Logistic Regression | 0.797 | **0.806** | none / none | 0 % (nested: 0.8 %, NPV 80 %) | +2.0 |
-| Spline Logistic Regression | 0.809 | 0.796 | none / none | 0 % | 0.0 |
-| Gradient Boosting | 0.791 | 0.788 | none / none | 0 % | +0.2 |
-| XGBoost (monotone) | 0.796 | 0.789 | none / none | 0 % | +0.5 |
-| Extra Trees | 0.797 | 0.797 | none / none | 0 % | +0.1 |
-| Support Vector Machine | 0.788 | 0.785 | none / none | 0 % | +0.6 |
-| Ensemble (RF + LR + GB) | 0.802 | 0.803 | none / none | 0 % | +1.4 |
+| Random Forest | 0.803 | 0.782 | none / none | 0 % | −1.3 |
+| Logistic Regression | 0.795 | **0.804** | none / none | 0 % | +1.2 |
+| Spline Logistic Regression | 0.810 | 0.794 | none / none | 0 % | −0.5 |
+| Gradient Boosting | 0.796 | 0.787 | none / none | 0 % | −0.2 |
+| XGBoost (monotone) | 0.799 | 0.790 | none / none | 0 % | +0.2 |
+| Extra Trees | 0.799 | 0.795 | none / none | 0 % | +0.1 |
+| Support Vector Machine | 0.785 | 0.785 | none / none | 0 % | +0.9 |
+| Ensemble (RF + LR + GB) | 0.803 | 0.801 | none / none | 0 % | +0.6 |
 
 In one nested fold the Logistic Regression certified a small rule-out zone that was right in only 80 % of the
 held-out patients. This is why the nested estimate is reported: a threshold proven on 480 patients can still miss
@@ -225,6 +226,32 @@ Lessons from the tuning:
   can still miss the target on new patients. Small, slowly learning trees fixed this.
 - **Logistic Regression is insensitive to its setting:** any C between 0.1 and 2 gives the same
   result.
+
+## Stress tests of the safety rule (2026-12-28, simulated cohorts)
+
+Each row trains many separate cohorts and measures the **true** PPV / NPV of the certified thresholds on
+12,000–20,000 new patients. "More separated" data (separation 1.25–2.0) were used, because the realistic data certify
+nothing.
+
+| Test | Certified thresholds | True value below 90 % |
+|---|---|---|
+| Logistic Regression, 600 patients, separation 1.5 | 111 of 120 | 5 % (PPV), 4 % (NPV) |
+| Logistic Regression, 1,500 patients, separation 1.25 | 119 of 120 | 7 %, 7 % |
+| Logistic Regression, 200 patients, separation 2.0 | 59 of 120 | 9 %, 0 % |
+| XGBoost, 600 patients, separation 1.5 | 40 of 48 | 5 %, 0 % |
+| LP results shuffled at random (no information), 600 patients | **0 of 120** | – |
+
+So the 95 % confidence holds approximately when new patients resemble the training patients. **It does not hold when
+the mix of patients changes.** The same models applied to a population with other odds of a positive LP:
+
+| Odds of a positive LP in new patients | True PPV below 90 % | True NPV below 90 % |
+|---|---|---|
+| same as in training | 5–9 % | 0 % |
+| doubled | 0 % | **73–86 %** (mean NPV 0.87–0.88) |
+| halved | **53–82 %** (mean PPV 0.86–0.90) | 0 % |
+
+Consequence: the thresholds are only valid for a clinic with a similar share of LP-positive grey-zone patients. After
+training, keep doing the LP in a random sample of the patients the model classified, and re-certify if the share changes.
 
 ## Limitations of this comparison
 
