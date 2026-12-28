@@ -153,7 +153,7 @@ def test_data_check(cfg):
     assert "'creatinine': 61 of 61" in text and "mg/dL" in text
     assert "1 patient(s) appear on more than one row" in text and "different lumbar-puncture results" in text
     assert list(pd.ExcelFile(io.BytesIO(data_check_excel(result))).sheet_names) == [
-        "Patients", "Columns", "Repeated patients", "Problems"]
+        "Patients", "Columns", "Repeated patients", "LP checks", "Problems"]
     no_label = check_data(table([PATIENT], cfg), cfg)
     assert no_label["n_train"] == 0 and "cannot be used for training" in no_label["problems"][0]
 

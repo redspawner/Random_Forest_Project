@@ -40,6 +40,7 @@ from .config import config_snapshot, model_feature_names
 from .data import PreparedData, in_grey_zone, patient_key
 from .estimators import DEFAULT_TYPE, build_estimator, model_label, model_type
 from .explain import background_sample
+from .lp_check import CHECKS, closest_first, lp_quality
 from .resampling import resample
 from .i18n import column_name
 from .i18n import tr as translate
@@ -48,6 +49,7 @@ from .stats import (INCONCLUSIVE, apply_thresholds, bootstrap_auc_ci, minimum_ca
 
 FORMAT_VERSION = 1
 MIN_PER_CLASS = 5
+MIN_TEMPORAL_TEST = 20                    # smallest group of recent patients worth testing on
 NO_ALL_LP_GAIN = {"random_forest", "extra_trees", "svm"}     # simulations in docs/SMALL_COHORTS.md
 MIN_OBSERVED, MIN_OBSERVED_FRACTION = 10, 0.05      # a variable needs this many values to be used
 Progress = Callable[[float, str], None] | None
@@ -222,22 +224,51 @@ def _select_training_rows(prepared: PreparedData, cfg: dict) -> tuple[np.ndarray
         flagged = (prepared.table[flags] == 1).any(axis=1).to_numpy()
         exclusions["red_flag"] = int((keep & flagged).sum())
         keep &= ~flagged
+    quality = lp_quality(prepared, cfg)
+    section = cfg.get("lp_check") or {}
+    for check in CHECKS:                                # doubtful LP results, blood and LP too far apart
+        n = int((keep & quality[check].to_numpy()).sum())
+        exclude = section.get(check, "flag") == "exclude"
+        exclusions[f"lp_{check}"] = n
+        exclusions[f"lp_{check}_excluded"] = n if exclude else 0
+        if n:
+            messages.append(_quality_message(check, n, exclude, section))
+    exclusions["lp_quality_excluded"] = int((keep & quality["excluded"].to_numpy()).sum())
+    keep &= ~quality["excluded"].to_numpy()
     seen: set[str] = set()
-    for i in np.flatnonzero(keep):                      # first usable row of each patient
+    for i in closest_first(np.flatnonzero(keep), quality["days"].to_numpy()):   # best usable row of each patient
         key = patient_key(prepared.ids[i])
         if key in seen:
             keep[i] = False
             exclusions["repeated_patients"] += 1
         seen.add(key)
     if exclusions["repeated_patients"]:
-        messages.append(translate("{n} repeated row(s) of the same patient_id were excluded: only the first usable "
-                                  "row of each patient is used.", n=exclusions["repeated_patients"]))
+        messages.append(translate("{n} repeated row(s) of the same patient_id were excluded: only one row of each "
+                                  "patient is used (the blood test closest to the lumbar puncture if the dates are "
+                                  "given, otherwise the first).", n=exclusions["repeated_patients"]))
     if exclusions["missing_lp_result"]:
         messages.append(translate("{n} row(s) without a usable LP result were excluded.",
                                   n=exclusions["missing_lp_result"]))
     if exclusions["missing_ptau217"]:
         messages.append(translate("{n} row(s) without p-tau217 were excluded.", n=exclusions["missing_ptau217"]))
     return np.flatnonzero(keep), exclusions, messages
+
+
+def _quality_message(check: str, n: int, excluded: bool, section: dict) -> str:
+    done = (translate("They were excluded from training.") if excluded else
+            translate("They were kept (config.yaml: lp_check.{check} = flag).", check=check))
+    if check == "contradictory":
+        text = translate("{n} patient row(s) have CSF values that contradict their LP result.", n=n)
+    elif check == "borderline":
+        text = translate("{n} patient row(s) have a borderline LP result (CSF within {m:.0%} of the cut-off).", n=n,
+                         m=float(section.get("borderline_margin") or 0))
+        if excluded:
+            done += " " + translate("The validation therefore describes patients with a clear LP result and is "
+                                    "optimistic for the others.")
+    else:
+        text = translate("{n} patient row(s) have more than {d} days between the blood test and the lumbar puncture.",
+                         n=n, d=section.get("max_days_blood_to_lp"))
+    return f"{text} {done}"
 
 
 def outside_rows(prepared: PreparedData, cfg: dict, rows: np.ndarray) -> np.ndarray:
@@ -255,14 +286,48 @@ def outside_rows(prepared: PreparedData, cfg: dict, rows: np.ndarray) -> np.ndar
     for flag in cfg["decision"].get("red_flags") or []:
         if flag in prepared.table.columns:
             keep &= (prepared.table[flag] != 1).to_numpy()
+    quality = lp_quality(prepared, cfg)
+    keep &= ~quality["excluded"].to_numpy()
     seen = {patient_key(prepared.ids[i]) for i in rows}
     out = []
-    for i in np.flatnonzero(keep):
+    for i in closest_first(np.flatnonzero(keep), quality["days"].to_numpy()):
         key = patient_key(prepared.ids[i])
         if key not in seen:
             seen.add(key)
             out.append(i)
-    return np.array(out, dtype=int)
+    return np.array(sorted(out), dtype=int)
+
+
+def temporal_evaluation(X, y, dates, cfg, seed, aug=None, outside=None) -> dict | None:
+    """Repeat the whole procedure on the earlier patients and apply it to the most recent ones.
+
+    Closer to real use than a random split: laboratories, referral habits and patients change with time. ``dates`` are
+    the blood-test dates (day numbers). ``outside`` = (X, y, dates) of the learning-only LP patients; those tested on
+    or after the split date are not used. None when there are too few dated patients.
+    """
+    fraction = float(cfg["validation"].get("temporal_test_fraction") or 0)
+    dated = np.flatnonzero(~np.isnan(dates))
+    if fraction <= 0 or len(dated) < 0.5 * len(y):
+        return None
+    split = np.quantile(dates[dated], 1 - fraction, method="higher")
+    old, new = dated[dates[dated] < split], dated[dates[dated] >= split]
+    if len(new) < MIN_TEMPORAL_TEST or min(np.bincount(y[old], minlength=2)) < MIN_PER_CLASS or len(set(y[new])) < 2:
+        return None
+    if outside is not None:
+        before = outside[2] < split                                   # unknown date (NaN) -> False
+        extra = outside[0][before], outside[1][before]
+        aug = extra if aug is None else (pd.concat([aug[0], extra[0]], ignore_index=True), np.r_[aug[1], extra[1]])
+    if aug is not None and len(aug[1]) == 0:
+        aug = None
+    proc = fit_procedure(X.iloc[old].reset_index(drop=True), y[old], cfg, int(cfg["validation"]["inner_repeats"]),
+                         seed + 7, aug=aug)
+    scores = proc["model"].predict_proba(X.iloc[new])[:, 1]
+    decisions = decide(scores, X.iloc[new], proc["thresholds"], float(cfg["decision"]["max_missing_fraction"]))
+    auc, ci = bootstrap_auc_ci(y[new], scores, seed=seed)
+    return {"n_train": len(old), "n_test": len(new), "split": dt.date.fromordinal(int(split)).strftime("%Y-%m"),
+            "prevalence_train": float(y[old].mean()), "prevalence_test": float(y[new].mean()),
+            "auc": {"value": auc, "ci": ci}, "thresholds": proc["thresholds"],
+            "metrics": triage_metrics(y[new], decisions, float(cfg["decision"]["confidence_level"]))}
 
 
 def usable_features(table: pd.DataFrame, candidates: list[str]) -> list[str]:
@@ -303,6 +368,12 @@ def _augmentation_data(cfg: dict, features: list[str], n_real: int, seed: int, a
         return None
     idx = np.random.default_rng(seed + 55).choice(len(y_aug), k, replace=False)
     return table.iloc[idx].reindex(columns=features).reset_index(drop=True), y_aug[idx]
+
+
+def _blood_dates(prepared: PreparedData, rows: np.ndarray) -> np.ndarray:
+    if "blood_date" not in prepared.table:
+        return np.full(len(rows), np.nan)
+    return prepared.table["blood_date"].to_numpy(float)[rows]
 
 
 def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
@@ -359,10 +430,12 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
         messages.append(translate("Training augmented with {k} literature-based synthetic patients ({file}); "
                                   "thresholds and validation use the {n} real patients only.",
                                   k=len(aug[1]), file=_augmentation_name(cfg, augmentation), n=len(y)))
+    synthetic_aug, outside_dated = aug, None
     outside = outside_rows(prepared, cfg, rows)
     if len(outside):
         X_out = prepared.table.iloc[outside][features].reset_index(drop=True)
         y_out = prepared.labels.to_numpy(float)[outside].astype(int)
+        outside_dated = (X_out, y_out, _blood_dates(prepared, outside))
         exclusions.update(outside_grey_zone=exclusions["outside_grey_zone"] - len(outside),
                           outside_learning=len(outside), outside_learning_positive=int(y_out.sum()))
         aug = (X_out, y_out) if aug is None else (pd.concat([aug[0], X_out], ignore_index=True), np.r_[aug[1], y_out])
@@ -386,6 +459,8 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
     fpr_p, tpr_p, _ = roc_curve(y, X["ptau217"].to_numpy(float))
 
     nested_result = nested_evaluation(X, y, cfg, seed, counter, aug=aug) if nested else None
+    temporal = (temporal_evaluation(X, y, _blood_dates(prepared, rows), cfg, seed, synthetic_aug, outside_dated)
+                if nested else None)
 
     for side, key in (("positive", "selection_positive"), ("negative", "selection_negative")):
         if proc["thresholds"][side] is None:
@@ -446,6 +521,7 @@ def train_model(prepared: PreparedData, cfg: dict, nested: bool | None = None,
             "fold_thresholds": nested_result["fold_thresholds"],
             "metrics": nested_result["metrics"],
         },
+        "temporal": temporal,
         "importance": (proc["oof"]["importance"].to_dict(orient="records")
                        if "importance" in proc["oof"] else None),
         "decision_rule": dict(cfg["decision"]),

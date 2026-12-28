@@ -97,6 +97,22 @@ Logistic Regression, 600 grey-zone patients, separation 1.5 (optimistic data), 4
 The AUC hardly changes, but the 90 % proof collapses, because errors in the LP result count as errors of the model. Ask
 for the raw CSF values, and decide before the analysis what to do with results close to the cut-off.
 
+### Keep or leave out borderline LP results?
+
+Same cohorts, but the LP result now comes from a simulated CSF ratio measured with 5 % error. 3.7 % of the LP results
+disagree with the true amyloid status: 29 % of the borderline ones (within 10 % of the cut-off; 9 % of the patients) and
+1 % of the clear ones. True PPV / NPV measured on 15,000 new patients, **borderline ones included**:
+
+| Training | LPs avoided | Certified thresholds truly below 90 %, judged by the LP result | ... judged by true amyloid status |
+|---|---|---|---|
+| keep borderline (default) | 18 % | 2 of 39 | 0 of 39 |
+| leave out borderline | **48 %** | **20 of 64** (mean PPV 92 %, NPV 90 %) | 2 of 64 |
+
+Leaving them out gives many more answers, and the answers are still right about the disease. But the "90 % with 95 %
+confidence" statement then holds only for patients with a clear LP result, not for everyone. Keep them for the main
+analysis; report the other as a secondary analysis announced in advance. The numbers depend on the assumed CSF
+distribution, so repeat the reasoning with the real data.
+
 ## Other ways to make the most of few patients
 
 | Approach | What it does | Status |

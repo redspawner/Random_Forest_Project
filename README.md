@@ -186,6 +186,24 @@ repeated patients, and columns that look like personal data. Nothing is trained 
 python check_data.py data/real/my_cohort.xlsx --excel outputs/data_check.xlsx
 ```
 
+**LP result and date checks (optional).** If the training file has the raw CSF values and the two dates, the app also
+checks the LP result itself:
+
+| Check | Meaning | Default |
+|---|---|---|
+| contradictory | the CSF values clearly say the opposite of `lp_result` | kept, listed |
+| borderline | the result depends on a CSF value within 10 % of its cut-off | kept, listed |
+| interval | more than 180 days between blood test and LP | kept, listed |
+
+- **Enter the CSF cut-offs of your laboratory** in the Train tab (*LP result and date checks*) or in
+  `config.yaml → lp_check`. None is supplied, because they depend on the assay; without them the CSF check is off.
+- State there whether a positive LP means amyloid only (A+) or amyloid and tau (A+T+).
+- Each check can also leave those patients out. Decide it before seeing the results; the trade-off is in
+  [`docs/SMALL_COHORTS.md`](docs/SMALL_COHORTS.md).
+- For repeat visits, the blood test closest to the LP is used.
+- With `blood_date`, the report adds a **test on the most recent 25 % of the patients**.
+- CSF values and dates are **never model variables**; the configuration refuses it.
+
 **All-LP training (optional, off by default).** With a small cohort, the file may contain every patient with a lumbar
 puncture. Those outside the grey zone help the model learn, but never count for the thresholds or the validation. Use the
 checkbox in the Train tab or `python train.py cohort.xlsx --all-lp`. It helps Logistic Regression most and harms Extra
@@ -300,6 +318,8 @@ Every column except `ptau217` may be left blank.
 | `stroke` | yes/no | **model** | history of stroke/TIA |
 | `clinical_stage` | SCD / MCI / Dementia | **model** | Portuguese also accepted (DCS, DCL, Demência) |
 | `atypical_features` | yes/no | **red flag** | rapid progression, motor-neuron disease, prion suspicion, prominent parkinsonism, frontotemporal syndrome or possible NPH. If yes, the model is not applied (INCONCLUSIVE → LP/PET) |
+| `blood_date`, `lp_date` | dd/mm/yyyy | no | optional, **training file only**: interval check, best visit, test on recent patients |
+| `csf_ab42`, `csf_ab40`, `csf_ab42_ab40_ratio`, `csf_ptau181`, `csf_ttau` | pg/mL (ratio) | no | optional, **training file only**: check of the LP result |
 | `lp_result` | Positive / Negative | label | **training file only** (leave blank or delete for new patients) |
 
 The reader is forgiving and records every correction in the output:
@@ -317,8 +337,9 @@ The reader is forgiving and records every correction in the output:
 - Sex coded H/M (Homem/Mulher) is recognised when the column contains H. If H, M and F are mixed, M is not used.
 - LP results: Positive/Negative, Positivo(a)/Negativo(a), +/-, A+T+, A-T-. **A+T- is not accepted**: write Positive or Negative according to the definition of the study. A clinical "diagnosis" column is never used as the LP result.
 - The table may be below title lines or on another sheet (a sheet called "Patients" is preferred). CSV files saved by Portuguese Excel are read correctly.
+- Dates are read day first (`14/03/2026`); impossible or future dates are reported. A header such as `Aβ42 (LCR)` is a CSF value and is never taken for the plasma one.
 - Two p-tau217 columns with different values: the file is refused, and you choose which one to delete.
-- **Training uses one row per patient** (the first usable one: put the blood test closest to the LP first) and **no red-flag patients**, because the model is never applied to them. A variable needs at least 10 values and 5 % of the patients to be used.
+- **Training uses one row per patient** (the blood test closest to the LP if both dates are given, otherwise the first usable one) and **no red-flag patients**, because the model is never applied to them. A variable needs at least 10 values and 5 % of the patients to be used.
 - Yes/no columns accept yes/no, sim/não, 1/0 and true/false.
 - Columns that are not defined in `config.yaml` are ignored and listed. This applies to any column, so a hospital record number can never become a model variable by accident.
 

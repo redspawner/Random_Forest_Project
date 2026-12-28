@@ -7,6 +7,13 @@ tests/test_i18n.py checks that every text used in the code has a translation her
 # Column (variable) names shown to the user in Portuguese mode. They are also accepted as column
 # headers when a file is read, in both languages ("__id__" = patient identifier, "__label__" = LP result).
 COLUMN_NAMES = {
+    'blood_date': 'data_colheita',
+    'lp_date': 'data_PL',
+    'csf_ab42': 'ab42_LCR',
+    'csf_ab40': 'ab40_LCR',
+    'csf_ab42_ab40_ratio': 'rácio_ab42_ab40_LCR',
+    'csf_ptau181': 'ptau181_LCR',
+    'csf_ttau': 'tau_total_LCR',
     "__id__": "id_doente",
     "__label__": "resultado_PL",
     "age": "idade",
@@ -36,6 +43,13 @@ COLUMN_NAMES = {
 }
 
 COLUMN_DESCRIPTIONS = {
+    'blood_date': 'Data da colheita de sangue (p-tau217 plasmática)',
+    'lp_date': 'Data da punção lombar',
+    'csf_ab42': 'Beta-amiloide 42 no LCR',
+    'csf_ab40': 'Beta-amiloide 40 no LCR',
+    'csf_ab42_ab40_ratio': 'Rácio Abeta42/Abeta40 no LCR (em branco -> calculado a partir de ab42_LCR e ab40_LCR)',
+    'csf_ptau181': 'Tau fosforilada 181 no LCR',
+    'csf_ttau': 'Tau total no LCR',
     "bmi": "Índice de massa corporal (peso / altura^2) - IMC baixo aumenta a p-tau217 plasmática",
     "sleep_apnea": "Apneia obstrutiva do sono conhecida (diagnóstico ou CPAP), sim/não - associada a p-tau217 mais baixa",
     "tsh": "Hormona estimulante da tiroide (rastreio analítico de rotina na demência)",
@@ -65,6 +79,7 @@ COLUMN_DESCRIPTIONS = {
 }
 
 UNITS = {
+    "dd/mm/yyyy": "dd/mm/aaaa",
     "years": "anos",
     "alleles": "alelos",
     "ratio": "rácio",
@@ -812,10 +827,6 @@ PT = {
         "{n} resultado(s) de punção lombar escritos como '-' foram lidos como Negativo, porque a coluna também usa '+'.",
     '{n} of the repeated patients have different lumbar-puncture results on different rows: check them.':
         '{n} dos doentes repetidos têm resultados de punção lombar diferentes em linhas diferentes: verifique-os.',
-    '{n} patient(s) appear on more than one row. Only the first usable row of each is used: put the row you want first (e.g. the blood test closest to the lumbar puncture).':
-        '{n} doente(s) aparecem em mais do que uma linha. Só é usada a primeira linha utilizável de cada um: coloque primeiro a linha pretendida (ex.: a colheita mais próxima da punção lombar).',
-    '{n} repeated row(s) of the same patient_id were excluded: only the first usable row of each patient is used.':
-        '{n} linha(s) repetida(s) do mesmo id_doente foram excluídas: só é usada a primeira linha utilizável de cada doente.',
     "The columns '{a}' and '{b}' have the same meaning but different values. Delete or rename the one that should not be used.":
         "As colunas '{a}' e '{b}' têm o mesmo significado mas valores diferentes. Apague ou mude o nome da que não deve ser usada.",
     'Caution: in the honest (nested) validation the {metric} was {v:.1%} ({n} calls), below the {t:.0%} target, although a threshold was accepted. Confirm it on new patients before relying on {side} calls.':
@@ -836,4 +847,104 @@ PT = {
         'O ficheiro pode conter todos os doentes com punção lombar. Os que estão fora da zona cinzenta só ajudam o modelo a aprender: os limiares e a validação continuam a usar apenas doentes da zona cinzenta. Decida antes de ver os resultados.',
     'In simulations, learning from patients outside the grey zone did not improve {model} and can make it worse (Extra Trees clearly). Prefer it for Logistic Regression, Spline Logistic Regression or Gradient Boosting.':
         'Nas simulações, aprender com doentes fora da zona cinzenta não melhorou o modelo {model} e pode piorá-lo (no Extra Trees, claramente). Use-o de preferência com Logistic Regression, Spline Logistic Regression ou Gradient Boosting.',
+    '## Test on the most recent patients':
+        '## Teste nos doentes mais recentes',
+    '- AUC: **{auc:.3f}** (95% CI {lo:.3f}-{hi:.3f})':
+        '- AUC: **{auc:.3f}** (IC 95% {lo:.3f}-{hi:.3f})',
+    '- LP result checks: {c} contradicted by the CSF values, {b} borderline, {i} with blood test and LP too far apart; {x} patient row(s) excluded for these reasons.':
+        '- Verificação do resultado da PL: {c} contrariados pelos valores do LCR, {b} no limite, {i} com colheita e PL demasiado afastadas; {x} linha(s) de doentes excluída(s) por estes motivos.',
+    '9. Training file, optional but recommended: the dates of the blood test and of the lumbar puncture, and the raw CSF values. They are used only to check the LP result, never by the model.':
+        '9. Ficheiro de treino, opcional mas recomendado: as datas da colheita de sangue e da punção lombar, e os valores do LCR. Servem apenas para verificar o resultado da PL, nunca são usados pelo modelo.',
+    'A positive LP means':
+        'Uma PL positiva significa',
+    'Amyloid and tau (A+T+)':
+        'Amiloide e tau (A+T+)',
+    'Amyloid only (A+)':
+        'Apenas amiloide (A+)',
+    'As in config.yaml: {names}':
+        'Como em config.yaml: {names}',
+    'Blood test and LP too far apart':
+        'Colheita e PL demasiado afastadas',
+    'Borderline LP result':
+        'Resultado de PL no limite',
+    'Borderline: within this % of the cut-off':
+        'No limite: até esta % do valor de corte',
+    'CSF Abeta42/40 cut-off (abnormal below)':
+        'Valor de corte Abeta42/40 no LCR (anormal abaixo)',
+    'CSF contradicts the LP result':
+        'O LCR contradiz o resultado da PL',
+    'CSF p-tau181 cut-off, pg/mL (abnormal above)':
+        'Valor de corte p-tau181 no LCR, pg/mL (anormal acima)',
+    'CSF values contradict the LP result':
+        'os valores do LCR contradizem o resultado da PL',
+    'Days from blood test to LP':
+        'Dias entre a colheita e a PL',
+    'Excluded':
+        'Excluído',
+    'Excluded: doubtful LP result or dates too far apart':
+        'Excluídos: resultado de PL duvidoso ou datas demasiado afastadas',
+    'Keep, but list them':
+        'Manter, mas listar',
+    'LP checks':
+        'Verificação da PL',
+    'LP result':
+        'Resultado da PL',
+    'LP result and date checks (optional)':
+        'Verificação do resultado da PL e das datas (opcional)',
+    'LP results and dates to check':
+        'Resultados de PL e datas a verificar',
+    'Leave out of training':
+        'Deixar fora do treino',
+    'Longest time between blood test and LP (days)':
+        'Tempo máximo entre a colheita e a PL (dias)',
+    'Result from the CSF values':
+        'Resultado segundo os valores do LCR',
+    "The file has CSF values, but they were not checked: enter the cut-offs of your laboratory (app: 'LP result and date checks'; config.yaml: lp_check).":
+        "O ficheiro tem valores do LCR, mas não foram verificados: indique os valores de corte do seu laboratório (aplicação: 'Verificação do resultado da PL e das datas'; config.yaml: lp_check).",
+    'The validation therefore describes patients with a clear LP result and is optimistic for the others.':
+        'A validação descreve, por isso, doentes com um resultado de PL claro e é otimista para os restantes.',
+    'The whole procedure was repeated on the {k} earlier patients and applied to the {n} most recent ones (blood test from {split} on). LP-positive: {a:.0%} before, {b:.0%} after.':
+        'Todo o procedimento foi repetido nos {k} doentes mais antigos e aplicado aos {n} mais recentes (colheita a partir de {split}). PL positiva: {a:.0%} antes, {b:.0%} depois.',
+    'They were excluded from training.':
+        'Foram excluídos do treino.',
+    'They were kept (config.yaml: lp_check.{check} = flag).':
+        'Foram mantidos (config.yaml: lp_check.{check} = flag).',
+    'To check':
+        'A verificar',
+    'Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date. They check the LP result and never reach the model. Decide these values before looking at the results.':
+        'Usado apenas se o ficheiro tiver os valores do LCR (colunas ..._LCR) ou as datas data_colheita e data_PL. Verificam o resultado da PL e nunca chegam ao modelo. Decida estes valores antes de ver os resultados.',
+    'blood test and LP too far apart':
+        'colheita e PL demasiado afastadas',
+    'borderline':
+        'no limite',
+    'borderline CSF value':
+        'valor do LCR no limite',
+    'excluded':
+        'excluídos',
+    "impossible date '{value}' (in the future or before 1990)":
+        "data impossível '{value}' (no futuro ou antes de 1990)",
+    "invalid date '{value}' (use day/month/year, e.g. 14/03/2026)":
+        "data inválida '{value}' (use dia/mês/ano, por exemplo 14/03/2026)",
+    'kept, please check':
+        'mantidos, verifique',
+    'only to check the LP result':
+        'só para verificar o resultado da PL',
+    'optional, training file only':
+        'opcional, só no ficheiro de treino',
+    'value of your laboratory':
+        'valor do seu laboratório',
+    '{n} patient(s) appear on more than one row. Only one row of each is used: the blood test closest to the lumbar puncture if both dates are given, otherwise the first usable row.':
+        '{n} doente(s) aparecem em mais do que uma linha. Só é usada uma linha de cada um: a colheita mais próxima da punção lombar se houver as duas datas; caso contrário, a primeira linha utilizável.',
+    '{n} patient row(s) have CSF values that contradict their LP result.':
+        '{n} linha(s) de doentes têm valores do LCR que contradizem o resultado da PL.',
+    '{n} patient row(s) have a borderline LP result (CSF within {m:.0%} of the cut-off).':
+        '{n} linha(s) de doentes têm um resultado de PL no limite (LCR a menos de {m:.0%} do valor de corte).',
+    '{n} patient row(s) have more than {d} days between the blood test and the lumbar puncture.':
+        '{n} linha(s) de doentes têm mais de {d} dias entre a colheita e a punção lombar.',
+    '{n} repeated row(s) of the same patient_id were excluded: only one row of each patient is used (the blood test closest to the lumbar puncture if the dates are given, otherwise the first).':
+        '{n} linha(s) repetida(s) do mesmo id_doente foram excluídas: só é usada uma linha de cada doente (a colheita mais próxima da punção lombar se houver datas; caso contrário, a primeira).',
+    '{n} row(s) have CSF values but no LP result: they are not used until the result is written in the file.':
+        '{n} linha(s) têm valores do LCR mas não têm resultado da PL: não são usadas enquanto o resultado não estiver no ficheiro.',
+    '{n} row(s): {what} ({action}).':
+        '{n} linha(s): {what} ({action}).',
 }

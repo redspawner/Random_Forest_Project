@@ -303,7 +303,38 @@ def parse_stage(value: Any) -> tuple[float, str | None, str | None]:
     return np.nan, None, tr("invalid clinical stage '{value}' (SCD, MCI or Dementia)", value=value)
 
 
-PARSERS = {"numeric": parse_number, "sex": parse_sex, "binary": parse_binary, "apoe4": parse_apoe4,
+EXCEL_EPOCH = dt.date(1899, 12, 30)
+DATE_FORMATS = ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%y", "%d-%m-%y", "%d.%m.%y")
+
+
+def parse_date(value: Any) -> tuple[float, str | None, str | None]:
+    """Date as a day number (day first, as in Portugal). Future dates and dates before 1990 are errors."""
+    if _is_blank(value):
+        return np.nan, None, None
+    day = None
+    if isinstance(value, dt.datetime):                                    # also pandas Timestamps
+        day = value.date()
+    elif isinstance(value, dt.date):
+        day = value
+    elif isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool):
+        if 30000 < float(value) < 80000:                                  # Excel serial number (unformatted cell)
+            day = EXCEL_EPOCH + dt.timedelta(days=int(value))
+    else:
+        text = re.split(r"[ T]", str(value).strip())[0]                   # a time after the date is ignored
+        for pattern in DATE_FORMATS:
+            try:
+                day = dt.datetime.strptime(text, pattern).date()
+                break
+            except ValueError:
+                continue
+    if day is None:
+        return np.nan, None, tr("invalid date '{value}' (use day/month/year, e.g. 14/03/2026)", value=value)
+    if day > dt.date.today() or day.year < 1990:
+        return np.nan, None, tr("impossible date '{value}' (in the future or before 1990)", value=value)
+    return float(day.toordinal()), None, None
+
+
+PARSERS = {"date": parse_date, "numeric": parse_number, "sex": parse_sex, "binary": parse_binary, "apoe4": parse_apoe4,
            "stage": parse_stage}
 
 
@@ -360,7 +391,13 @@ def _match_columns(df: pd.DataFrame, cfg: dict) -> tuple[dict[str, str], list[st
     # Template names win over aliases, whatever the order of the columns in the file.
     def key(header) -> str:                      # pandas renames a repeated header "x" to "x.1"
         base = re.sub(r"\.\d+$", "", str(header))
-        return normalize_name(base if base in df.columns else header)
+        header = base if base in df.columns else header
+        # "p-tau217 (LCR)" is a CSF value: the bracket must not be dropped like a unit, or it would pass for plasma
+        if IN_CSF.search(str(header)):
+            full = normalize_name(re.sub(r"[()\[\]{}]", " ", str(header)))
+            if lookup.get(full) or lookup.get(normalize_name(header)) != "__label__":
+                return full
+        return normalize_name(header)
 
     for header in sorted(df.columns, key=lambda h: key(h) not in official):
         target = lookup.get(key(header))
@@ -377,6 +414,9 @@ def _match_columns(df: pd.DataFrame, cfg: dict) -> tuple[dict[str, str], list[st
             found[target] = header
     unrecognized.sort(key=[str(c) for c in df.columns].index)
     return found, unrecognized, messages
+
+
+IN_CSF = re.compile(r"[(\[{][^)\]}]*(lcr|csf|l[ií]quor|cerebrospinal|cefalorraquid)", re.IGNORECASE)
 
 
 def _refuse_conflict(df: pd.DataFrame, target: str, first: str, second: str, same_rank: bool) -> None:

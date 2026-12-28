@@ -48,6 +48,10 @@ later with a Coimbra cohort. Answer in English. The user's own guidelines overri
 - **All-LP training (added, off by default):** patients outside the grey zone are used for learning only
   (`train_only_on_grey_zone: false`, `train.py --all-lp`, checkbox in the app). Helps LR, Spline LR, GB and XGBoost with
   about 100 grey-zone patients; harms Extra Trees. Before this, `false` wrongly put those patients in the 90 % proof.
+- **LP result and date checks (added):** `greyzone_rf/lp_check.py`, `config.yaml → lp_check`, expander in the Train tab.
+  Optional training-only columns csf_*, blood_date, lp_date (never model variables). Flags contradictory, borderline and
+  > 180 days; each can be excluded. CSF cut-offs are null until Coimbra gives them. Closest blood test for repeat
+  visits; test on the most recent 25 % when dates exist.
 - **Label noise:** 5 % wrong LP results cut the LPs avoided from 67 % to 8 % in simulation (`docs/SMALL_COHORTS.md`).
 
 ## Update 2026-11-20 (third round): extra factors, SMOTE, training-set library

@@ -1,6 +1,6 @@
 # Training report - grey-zone Spline Logistic Regression
 
-*Trained 2026-12-28T13:29:04* - source: `synthetic_training_dataset.xlsx`
+*Trained 2026-12-28T14:08:05* - source: `synthetic_training_dataset.xlsx`
 
 ## Cohort
 - Rows in file: 600; excluded: 0 without LP result, 0 without p-tau217, 0 outside the grey zone [0.14-0.43 pg/mL].

@@ -198,6 +198,45 @@ def read_upload(upload, cfg: dict):
     return None
 
 
+def lp_check_settings(cfg: dict) -> None:
+    """Cut-offs and rules of the LP result checks (starting values: config.yaml -> lp_check). Changes ``cfg``."""
+    section = cfg["lp_check"]
+    cutoffs = section["cutoffs"]
+    amyloid, tau = "csf_ab42_ab40_ratio", "csf_ptau181"
+    with st.expander(tr("LP result and date checks (optional)"), expanded=False):
+        st.caption(tr("Used only if the file has the CSF values (columns csf_...) or the dates blood_date and lp_date. "
+                      "They check the LP result and never reach the model. Decide these values before looking at the "
+                      "results."))
+        definitions = {tr("Amyloid only (A+)"): [amyloid], tr("Amyloid and tau (A+T+)"): [amyloid, tau]}
+        current = section.get("positive_requires") or []
+        if current not in definitions.values():
+            definitions[tr("As in config.yaml: {names}", names=", ".join(current) or "-")] = current
+        chosen = st.radio(tr("A positive LP means"), list(definitions), horizontal=True, key="lp_definition",
+                          index=list(definitions.values()).index(current))
+        section["positive_requires"] = definitions[chosen]
+        for column, (name, label, step, digits) in zip(st.columns(2), (
+                (amyloid, tr("CSF Abeta42/40 cut-off (abnormal below)"), 0.001, "%.3f"),
+                (tau, tr("CSF p-tau181 cut-off, pg/mL (abnormal above)"), 1.0, "%.1f"))):
+            value = cutoffs[name]["value"]
+            cutoffs[name]["value"] = column.number_input(
+                label, min_value=step, value=None if value is None else float(value), step=step, format=digits,
+                key=f"cut_{name}", placeholder=tr("value of your laboratory"),
+                disabled=name not in section["positive_requires"])
+        left, right = st.columns(2)
+        section["borderline_margin"] = left.number_input(
+            tr("Borderline: within this % of the cut-off"), 0, 50, round(100 * section["borderline_margin"]),
+            key="lp_margin") / 100
+        section["max_days_blood_to_lp"] = right.number_input(
+            tr("Longest time between blood test and LP (days)"), 1, 3650, int(section["max_days_blood_to_lp"] or 3650),
+            key="lp_days")
+        labels = {"flag": tr("Keep, but list them"), "exclude": tr("Leave out of training")}
+        for column, (check, label) in zip(st.columns(3), (
+                ("contradictory", tr("CSF contradicts the LP result")), ("borderline", tr("Borderline LP result")),
+                ("interval", tr("Blood test and LP too far apart")))):
+            section[check] = column.selectbox(label, list(labels), format_func=labels.get, key=f"lp_{check}",
+                                              index=list(labels).index(section.get(check, "flag")))
+
+
 def show_data_check(upload, cfg: dict) -> None:
     """What was understood in the training file and who would be used, before anything is trained."""
     prepared = read_upload(upload, cfg)
@@ -210,6 +249,9 @@ def show_data_check(upload, cfg: dict) -> None:
             st.warning(text)
         st.dataframe(result["patients"], hide_index=True)
         st.dataframe(result["columns"], hide_index=True)
+        if len(result["lp_checks"]):
+            st.write(tr("LP results and dates to check"))
+            st.dataframe(result["lp_checks"], hide_index=True)
         if len(result["repeated"]):
             st.write(tr("Repeated patients"))
             st.dataframe(result["repeated"], hide_index=True)
@@ -359,6 +401,7 @@ with tab_train:
                                  "only help the model learn: the thresholds and the validation still use grey-zone "
                                  "patients only. Decide before looking at the results."))
     cfg_now["grey_zone"]["train_only_on_grey_zone"] = not all_lp
+    lp_check_settings(cfg_now)
     if train_upload is not None:
         show_data_check(train_upload, cfg_now)
     col_a, col_b = st.columns([2, 1])

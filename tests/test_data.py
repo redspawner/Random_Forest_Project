@@ -19,6 +19,8 @@ def test_normalize_name():
     assert normalize_name("p-Tau217 (pg/mL)") == "ptau217"
     assert normalize_name("Aβ42") == "ab42"
     assert normalize_name(" Idade ") == "idade"
+    assert normalize_name("p-tau217 pg/mL") == "ptau217" and normalize_name("Creatinina, µmol/L") == "creatinina"
+    assert normalize_name("TSH mUI/L") == "tsh" and normalize_name("ab42 / ab40") == "ab42ab40"
 
 
 def test_cell_parsers():

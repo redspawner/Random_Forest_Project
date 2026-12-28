@@ -33,7 +33,7 @@ def main() -> int:
     except (DataError, OSError) as exc:
         print(tr("ERROR: {exc}", exc=exc), file=sys.stderr)
         return 1
-    for key in ("patients", "columns", "repeated"):
+    for key in ("patients", "columns", "repeated", "lp_checks"):
         if len(result[key]):
             print(result[key].to_string(index=False), end="\n\n")
     for title, key in ((tr("Problems"), "problems"), (tr("Notes"), "notes")):

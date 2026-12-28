@@ -35,7 +35,8 @@ def template_columns(cfg: dict) -> list[dict]:
             "column": column_name(spec.name),
             "description": column_description(spec.name, spec.description),
             "unit": column_unit(spec.unit),
-            "required": yes if spec.name == "ptau217" else tr("no (blank = missing)"),
+            "required": (yes if spec.name == "ptau217" else tr("optional, training file only") if spec.training_only
+                         else tr("no (blank = missing)")),
             "example": tr(example) if isinstance(example, str) else example,
             "limits": limits,
         })
@@ -114,6 +115,8 @@ def build_template(cfg: dict) -> bytes:
         tr("   New patients: leave '{label}' blank or delete the column.", label=label_name),
         tr("7. Use pseudonymised identifiers only - never names or hospital record numbers."),
         tr("8. eGFR may be left blank if serum creatinine is given (computed with CKD-EPI 2021)."),
+        tr("9. Training file, optional but recommended: the dates of the blood test and of the lumbar puncture, and the "
+           "raw CSF values. They are used only to check the LP result, never by the model."),
     ]
     for i, line in enumerate(text, start=1):
         cell = notes.cell(row=i, column=1, value=line)

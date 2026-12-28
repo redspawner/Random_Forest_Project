@@ -78,7 +78,33 @@ decision:
   # NPH) need CSF/PET confirmation regardless of plasma results.
   red_flags: [atypical_features]
 
+# -----------------------------------------------------------------------------
+#  Checks of the LP result (training file only; docs/SMALL_COHORTS.md shows why they matter)
+# -----------------------------------------------------------------------------
+#  They use the optional columns csf_* and blood_date / lp_date. Nothing here ever reaches the model.
+#  Fix these values BEFORE looking at the results.
+lp_check:
+  # Which CSF markers must ALL be abnormal for a positive LP, according to the definition of the study:
+  #   [csf_ab42_ab40_ratio]                amyloid only  (A+)
+  #   [csf_ab42_ab40_ratio, csf_ptau181]   amyloid and tau  (A+T+)
+  positive_requires: [csf_ab42_ab40_ratio]
+  # Cut-offs of YOUR laboratory and assay. null = not known yet -> the CSF check is off. There is no
+  # universal value: ask the laboratory that measured the samples.
+  cutoffs:
+    csf_ab42_ab40_ratio: {abnormal: below, value: null}
+    csf_ab42: {abnormal: below, value: null}            # pg/mL
+    csf_ptau181: {abnormal: above, value: null}         # pg/mL
+    csf_ttau: {abnormal: above, value: null}            # pg/mL
+  borderline_margin: 0.10          # within 10 % of the cut-off = borderline
+  max_days_blood_to_lp: 180        # longest accepted time between blood test and LP (either order)
+  # What to do with these patients: flag (keep them, but list them) or exclude (leave them out of training).
+  contradictory: flag
+  borderline: flag                 # excluding them makes the validation optimistic for borderline patients
+  interval: flag
+
 validation:
+  # When blood_date is given: also train on the earlier patients and test on this most recent share (0 = off).
+  temporal_test_fraction: 0.25
   cv_folds: 5               # stratified K-fold cross-validation
   cv_repeats: 5             # repetitions with different random splits
   # Nested cross-validation gives an HONEST estimate of the whole procedure
@@ -406,6 +432,75 @@ features:
     max: 30
     example: 26
     aliases: [mms, mini_mental]
+
+  # --- Only to check the LP result of the training file (see lp_check above). NEVER model variables. ----------
+  - name: blood_date
+    type: date
+    use_as_feature: false
+    training_only: true
+    description: Date of the blood test (plasma p-tau217)
+    unit: dd/mm/yyyy
+    example: 14/03/2026
+    aliases: [plasma_date, date_blood, collection_date, data_colheita_plasma, data_sangue, data_ptau217]
+
+  - name: lp_date
+    type: date
+    use_as_feature: false
+    training_only: true
+    description: Date of the lumbar puncture
+    unit: dd/mm/yyyy
+    example: 02/04/2026
+    aliases: [date_lp, csf_date, date_csf, data_puncao_lombar, data_lcr, data_puncao]
+
+  - name: csf_ab42
+    use_as_feature: false
+    training_only: true
+    description: CSF amyloid-beta 42
+    unit: pg/mL
+    min: 20
+    max: 10000
+    example: 480
+    aliases: [ab42_csf, csf_abeta42, abeta42_csf, abeta42_lcr, lcr_ab42, lcr_abeta42]
+
+  - name: csf_ab40
+    use_as_feature: false
+    training_only: true
+    description: CSF amyloid-beta 40
+    unit: pg/mL
+    min: 200
+    max: 100000
+    example: 10200
+    aliases: [ab40_csf, csf_abeta40, abeta40_csf, abeta40_lcr, lcr_ab40, lcr_abeta40]
+
+  - name: csf_ab42_ab40_ratio
+    use_as_feature: false
+    training_only: true
+    description: CSF Abeta42/Abeta40 ratio (left blank -> computed from csf_ab42 and csf_ab40)
+    unit: ratio
+    min: 0.005
+    max: 0.5
+    compute: csf_ab42 / csf_ab40
+    aliases: [csf_ab42_40, csf_ratio, ab42_ab40_csf, ab42_ab40_lcr, abeta42_abeta40_lcr, abeta42_abeta40_csf, ab42_40_lcr, ab42_40_csf, ratio_ab42_ab40_csf, lcr_ab42_ab40]
+
+  - name: csf_ptau181
+    use_as_feature: false
+    training_only: true
+    description: CSF phosphorylated tau 181
+    unit: pg/mL
+    min: 2
+    max: 2000
+    example: 75
+    aliases: [ptau181_csf, csf_ptau, ptau_csf, ptau_lcr, lcr_ptau181, lcr_ptau]
+
+  - name: csf_ttau
+    use_as_feature: false
+    training_only: true
+    description: CSF total tau
+    unit: pg/mL
+    min: 10
+    max: 20000
+    example: 520
+    aliases: [ttau_csf, csf_tau, tau_csf, tau_lcr, ttau_lcr, lcr_ttau, lcr_tau, csf_total_tau]
 
   - name: atypical_features
     type: binary

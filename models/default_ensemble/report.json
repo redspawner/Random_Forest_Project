@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-28T13:29:29",
+  "created": "2026-12-28T14:08:29",
   "model_type": "ensemble",
   "model_label": "Ensemble (average)",
   "source_file": "synthetic_training_dataset.xlsx",
@@ -10,6 +10,13 @@
     "outside_grey_zone": 0,
     "red_flag": 22,
     "repeated_patients": 0,
+    "lp_contradictory": 0,
+    "lp_contradictory_excluded": 0,
+    "lp_borderline": 0,
+    "lp_borderline_excluded": 0,
+    "lp_interval": 0,
+    "lp_interval_excluded": 0,
+    "lp_quality_excluded": 0,
     "n_train": 578,
     "n_lp_positive": 184,
     "n_lp_negative": 394,
@@ -219,6 +226,7 @@
       "errors": 0
     }
   },
+  "temporal": null,
   "importance": [
     {
       "feature": "ptau217",

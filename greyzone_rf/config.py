@@ -14,7 +14,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yaml"
 
-FEATURE_TYPES = {"numeric", "sex", "apoe4", "binary", "stage"}
+FEATURE_TYPES = {"numeric", "sex", "apoe4", "binary", "stage", "date"}
 RATIO_PATTERN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*/\s*([A-Za-z_][A-Za-z0-9_]*)\s*$")
 
 
@@ -22,14 +22,18 @@ class ConfigError(ValueError):
     """Raised when config.yaml is malformed."""
 
 
+UNIT_AT_END = re.compile(r"[\s_,;-]+(p|n|u|µ|μ|m|k)?(g|mol|ui|iu)\s*/\s*(d|m)?l\s*$", re.IGNORECASE)
+
+
 def normalize_name(name: Any) -> str:
     """Normalise a column header so that small spelling differences still match.
 
     "p-Tau217 (pg/mL)" -> "ptau217", "Aβ42" -> "ab42", "Idade" -> "idade".
-    Text inside brackets (usually units) is ignored.
+    Text inside brackets (usually units) and a concentration unit at the end ("ptau217 pg/mL") are ignored.
     """
     text = str(name)
     text = re.sub(r"\(.*?\)|\[.*?\]|\{.*?\}", "", text)
+    text = UNIT_AT_END.sub("", text)
     text = text.replace("β", "b").replace("ß", "b").replace("ε", "e")
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]", "", text.lower())
@@ -47,6 +51,7 @@ class FeatureSpec:
     compute: str | None = None
     use_as_feature: bool = True
     in_template: bool = True
+    training_only: bool = False              # known only after the LP (CSF values, LP date): never a model variable
     aliases: list[str] = field(default_factory=list)
 
     @property
@@ -116,7 +121,12 @@ def validate_config(cfg: dict) -> None:
             seen[key] = spec.name
         specs.append(spec)
 
+    for spec in specs:
+        if spec.use_as_feature and (spec.training_only or spec.type == "date" or spec.name.startswith("csf_")):
+            raise ConfigError(f"config.yaml: '{spec.name}' cannot be a model variable (use_as_feature must be false): "
+                              "CSF values and dates come from the lumbar puncture the model is meant to avoid")
     names = {spec.name for spec in specs}
+    _validate_lp_check(cfg.get("lp_check") or {}, names)
     for flag in dec.get("red_flags", []) or []:
         if flag not in names:
             raise ConfigError(f"config.yaml: red flag '{flag}' is not defined under features")
@@ -143,6 +153,25 @@ def validate_config(cfg: dict) -> None:
         for part in parts:
             if part not in names:
                 raise ConfigError(f"config.yaml: feature '{spec.name}' uses unknown column '{part}'")
+
+
+def _validate_lp_check(section: dict, names: set[str]) -> None:
+    cutoffs = section.get("cutoffs") or {}
+    for name, rule in cutoffs.items():
+        if name not in names:
+            raise ConfigError(f"config.yaml: lp_check: '{name}' is not defined under features")
+        if rule.get("abnormal") not in ("below", "above"):
+            raise ConfigError(f"config.yaml: lp_check.cutoffs.{name}.abnormal must be 'below' or 'above'")
+        if rule.get("value") is not None and not float(rule["value"]) > 0:
+            raise ConfigError(f"config.yaml: lp_check.cutoffs.{name}.value must be a positive number or null")
+    for name in section.get("positive_requires") or []:
+        if name not in cutoffs:
+            raise ConfigError(f"config.yaml: lp_check.positive_requires: '{name}' has no entry in lp_check.cutoffs")
+    if not 0 <= float(section.get("borderline_margin") or 0) < 1:
+        raise ConfigError("config.yaml: lp_check.borderline_margin must be between 0 and 1")
+    for check in ("contradictory", "borderline", "interval"):
+        if section.get(check, "flag") not in ("flag", "exclude"):
+            raise ConfigError(f"config.yaml: lp_check.{check} must be 'flag' or 'exclude'")
 
 
 def config_snapshot(cfg: dict) -> dict:

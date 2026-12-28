@@ -15,6 +15,7 @@ import pandas as pd
 from .config import feature_specs, model_feature_names, normalize_name
 from .data import PreparedData, patient_key
 from .i18n import column_name, tr
+from .lp_check import active_cutoffs, lp_quality
 from .model import MIN_PER_CLASS, TrainingError, _select_training_rows, outside_rows, usable_features
 
 SUSPECT_FRACTION = 0.2         # this share of impossible values in a column suggests a wrong unit or coding
@@ -52,6 +53,7 @@ def check_data(prepared: PreparedData, cfg: dict) -> dict:
             (tr("Excluded: no p-tau217 value"), excluded["missing_ptau217"]),
             (tr("Excluded: outside the grey zone"), excluded["outside_grey_zone"] - n_outside),
             (tr("Excluded: red flag"), excluded["red_flag"]),
+            (tr("Excluded: doubtful LP result or dates too far apart"), excluded["lp_quality_excluded"]),
             (tr("Excluded: repeated row of the same patient"), excluded["repeated_patients"]),
             (tr("Patients used for training"), len(rows)),
             (tr("   of which LP-positive"), n_pos),
@@ -69,14 +71,15 @@ def check_data(prepared: PreparedData, cfg: dict) -> dict:
                            "detected there.", n=without_id))
     repeated = _repeated_table(prepared)
     if len(repeated):
-        problems.append(tr("{n} patient(s) appear on more than one row. Only the first usable row of each is used: "
-                           "put the row you want first (e.g. the blood test closest to the lumbar puncture).",
+        problems.append(tr("{n} patient(s) appear on more than one row. Only one row of each is used: the blood test "
+                           "closest to the lumbar puncture if both dates are given, otherwise the first usable row.",
                            n=len(repeated)))
         disagree = int(repeated[tr("Different LP results")].eq(tr("yes")).sum())
         if disagree:
             problems.append(tr("{n} of the repeated patients have different lumbar-puncture results on different "
                                "rows: check them.", n=disagree))
-    return {"patients": patients, "columns": columns, "repeated": repeated, "problems": problems,
+    checks = _lp_table(prepared, cfg, problems)
+    return {"patients": patients, "columns": columns, "repeated": repeated, "lp_checks": checks, "problems": problems,
             "notes": list(prepared.messages), "n_train": len(rows)}
 
 
@@ -84,8 +87,9 @@ def _columns_table(prepared: PreparedData, cfg: dict, rows: np.ndarray, problems
     wanted = model_feature_names(cfg)
     subset = prepared.table.iloc[rows].reset_index(drop=True) if len(rows) else prepared.table
     enough = usable_features(subset, wanted)
-    # inputs of computed variables and red flags matter too; other unused columns are only listed
-    matters = {*wanted, "age", "sex", "creatinine", "hemoglobin", *(cfg["decision"].get("red_flags") or [])}
+    # inputs of computed variables, red flags and LP checks matter too; other unused columns are only listed
+    matters = {*wanted, "age", "sex", "creatinine", "hemoglobin", *(cfg["decision"].get("red_flags") or []),
+               *(spec.name for spec in feature_specs(cfg) if spec.type == "date" or spec.training_only)}
     out = []
     for spec in feature_specs(cfg):
         header = prepared.columns_found.get(spec.name)
@@ -96,7 +100,8 @@ def _columns_table(prepared: PreparedData, cfg: dict, rows: np.ndarray, problems
         n_bad = sum(bad.values())
         n_filled = int(subset[spec.name].notna().sum())
         if spec.name not in wanted:
-            use = tr("not a model variable")
+            use = tr("only to check the LP result") if spec.training_only or spec.type == "date" else tr(
+                "not a model variable")
         elif spec.name in enough:
             use = tr("used")
         else:
@@ -121,6 +126,43 @@ def _columns_table(prepared: PreparedData, cfg: dict, rows: np.ndarray, problems
     return pd.DataFrame(out)
 
 
+def _lp_table(prepared: PreparedData, cfg: dict, problems: list[str]) -> pd.DataFrame:
+    """The rows whose LP result or dates need a look (see lp_check.py)."""
+    names = {"contradictory": tr("CSF values contradict the LP result"), "borderline": tr("borderline CSF value"),
+             "interval": tr("blood test and LP too far apart")}
+    heads = [tr("Patient"), tr("LP result"), tr("Result from the CSF values"), tr("Days from blood test to LP"),
+             tr("To check"), tr("Excluded")]
+    if prepared.labels is None:
+        return pd.DataFrame(columns=heads)
+    section = cfg.get("lp_check") or {}
+    has_csf = any(c.startswith("csf_") for c in prepared.columns_found)
+    if has_csf and not active_cutoffs(cfg):
+        problems.append(tr("The file has CSF values, but they were not checked: enter the cut-offs of your laboratory "
+                           "(app: 'LP result and date checks'; config.yaml: lp_check)."))
+    quality = lp_quality(prepared, cfg)
+    word = {1.0: tr("Positive"), 0.0: tr("Negative")}
+    out = []
+    for i in np.flatnonzero(quality[list(names)].any(axis=1)):
+        row = quality.iloc[i]
+        out.append(dict(zip(heads, (
+            prepared.ids[i], word.get(prepared.labels[i], ""),
+            tr("borderline") if row["borderline"] else word.get(row["csf_result"], ""),
+            "" if np.isnan(row["days"]) else str(int(row["days"])),
+            "; ".join(text for key, text in names.items() if row[key]),
+            tr("yes") if row["excluded"] else tr("no")))))
+    for key, text in names.items():
+        n = int(quality[key].sum())
+        if n:
+            problems.append(tr("{n} row(s): {what} ({action}).", n=n, what=text, action=tr("excluded")
+                               if section.get(key, "flag") == "exclude" else tr("kept, please check")))
+    if active_cutoffs(cfg):
+        n = int((~quality["csf_result"].isna() & prepared.labels.isna()).sum())
+        if n:
+            problems.append(tr("{n} row(s) have CSF values but no LP result: they are not used until the result is "
+                               "written in the file.", n=n))
+    return pd.DataFrame(out, columns=heads)
+
+
 def _repeated_table(prepared: PreparedData) -> pd.DataFrame:
     groups: dict[str, list[int]] = {}
     for i, pid in enumerate(prepared.ids):
@@ -140,7 +182,7 @@ def data_check_excel(result: dict) -> bytes:
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         texts = [(tr("Problem"), t) for t in result["problems"]] + [(tr("Note"), t) for t in result["notes"]]
         for name, frame in ((tr("Patients"), result["patients"]), (tr("Columns"), result["columns"]),
-                            (tr("Repeated patients"), result["repeated"]),
+                            (tr("Repeated patients"), result["repeated"]), (tr("LP checks"), result["lp_checks"]),
                             (tr("Problems"), pd.DataFrame(texts, columns=[tr("Type"), tr("Text")]))):
             frame.to_excel(writer, sheet_name=name, index=False)
             sheet = writer.sheets[name]

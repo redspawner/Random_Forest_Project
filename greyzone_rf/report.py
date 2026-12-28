@@ -195,6 +195,10 @@ def markdown_report(bundle: dict) -> str:
         *([tr("- Also excluded: {flag} with a red flag (never classified by the model, always referred to LP) and "
               "{rep} repeated row(s) of the same patient.", flag=c.get("red_flag", 0), rep=c.get("repeated_patients", 0))]
           if c.get("red_flag") or c.get("repeated_patients") else []),
+        *([tr("- LP result checks: {c} contradicted by the CSF values, {b} borderline, {i} with blood test and LP too "
+              "far apart; {x} patient row(s) excluded for these reasons.", c=c["lp_contradictory"],
+              b=c["lp_borderline"], i=c["lp_interval"], x=c["lp_quality_excluded"])]
+          if any(c.get(f"lp_{k}") for k in ("contradictory", "borderline", "interval")) else []),
         tr("- **Training patients: {n}** ({pos} LP-positive, {neg} LP-negative; prevalence {prev:.1%}).",
            n=c["n_train"], pos=c["n_lp_positive"], neg=c["n_lp_negative"], prev=c["prevalence"]),
         *([tr("- Learning only: {k} LP patients outside the grey zone ({pos} LP-positive). They helped to train the "
@@ -253,6 +257,23 @@ def markdown_report(bundle: dict) -> str:
                   tr("Nested cross-validation was switched off: the numbers above are optimistic because the "
                      "thresholds were chosen on the same data. Re-train with nested validation for an honest "
                      "estimate."), ""]
+
+    t = r.get("temporal")
+    if t:
+        m = t["metrics"]
+        lines += [
+            tr("## Test on the most recent patients"),
+            tr("The whole procedure was repeated on the {k} earlier patients and applied to the {n} most recent ones "
+               "(blood test from {split} on). LP-positive: {a:.0%} before, {b:.0%} after.", k=t["n_train"],
+               n=t["n_test"], split=t["split"], a=t["prevalence_train"], b=t["prevalence_test"]),
+            "",
+            tr("- AUC: **{auc:.3f}** (95% CI {lo:.3f}-{hi:.3f})", auc=t["auc"]["value"], lo=t["auc"]["ci"][0],
+               hi=t["auc"]["ci"][1]),
+            tr("- **Lumbar punctures avoided (patients resolved): {v}**", v=_ci(m["resolved"])),
+            tr("- PPV of POSITIVE calls: {v}", v=_ci(m["ppv"])),
+            tr("- NPV of NEGATIVE calls: {v}", v=_ci(m["npv"])),
+            "",
+        ]
 
     need = r["calls_needed_for_bound"]
     lines += [
